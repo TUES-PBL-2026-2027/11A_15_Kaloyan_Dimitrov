@@ -22,6 +22,10 @@ jobs:
           java-version: '21'
           cache: maven
 
+      # Ensure the wrapper can run on the Linux runner.
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
       # Verify the project and run its tests.
       - name: Verify with Maven
-        run: mvn -B verify
+        run: ./mvnw -B verify
