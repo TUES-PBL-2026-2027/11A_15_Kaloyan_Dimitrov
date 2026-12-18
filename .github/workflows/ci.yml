@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out the repository contents.
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      # Install Temurin Java 21 and enable Maven dependency caching.
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Verify the project and run its tests.
+      - name: Verify with Maven
+        run: mvn -B verify
