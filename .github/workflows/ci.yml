@@ -24,4 +24,4 @@ jobs:
 
       # Verify the project and run its tests.
       - name: Verify with Maven
-        run: mvn -B verify
+        run: ./mvnw -B verify
