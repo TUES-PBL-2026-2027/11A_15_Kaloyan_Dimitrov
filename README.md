@@ -6,16 +6,25 @@ TuesTune is a Java 21 web application for streaming and managing a personal musi
 It provides a REST API for songs, podcasts, playlists, and playback.  
 The application uses Spring Boot, PostgreSQL, and Flyway for persistence and schema migrations.
 
-## Build
+## Run locally
 
-Requires Java 21; the Maven Wrapper downloads and runs Maven.
+Requires Docker Compose and Java 21. Copy `.env.example` to `.env`, then run:
 
 ```shell
-./mvnw spring-boot:run
+Copy-Item .env.example .env
+docker compose up -d
+Get-Content .env | ForEach-Object {
+  if ($_ -match '^([^#=]+)=(.*)$') {
+    [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+  }
+}
+.\mvnw.cmd spring-boot:run
 ```
+
+The database service uses the values in `.env`; the PowerShell commands also load the application connection settings into the current shell.
 
 ## Tests
 
 ```shell
-./mvnw test
+.\mvnw.cmd test
 ```
