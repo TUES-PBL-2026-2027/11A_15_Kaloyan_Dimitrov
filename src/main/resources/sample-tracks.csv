@@ -1,0 +1,13 @@
+type,title,creator,duration_seconds,audio_path
+SONG,Paper Satellites,Mira Solis,214,songs/sample-01.wav
+SONG,Golden Hourglass,The Quiet Signals,187,songs/sample-02.wav
+SONG,Velvet Skies,Jonah Reed,243,songs/sample-03.wav
+SONG,Midnight Postcard,Elena Vale,201,songs/sample-04.wav
+SONG,Northbound Lights,Harbor Arcade,226,songs/sample-05.wav
+SONG,Small Constellations,Amara Finch,195,songs/sample-06.wav
+SONG,Glass Garden,Theo Mercer,232,songs/sample-07.wav
+SONG,The Long Way Home,June Wilder,208,songs/sample-08.wav
+SONG,Ocean Between Us,Silver Pines,251,songs/sample-09.wav
+SONG,October Lanterns,Nico Bloom,219,songs/sample-10.wav
+PODCAST,The Clockmaker's Map,Ada North,1820,podcasts/episode-01.wav
+PODCAST,Signals from Elsewhere,Rowan Pike,2460,podcasts/episode-02.wav
