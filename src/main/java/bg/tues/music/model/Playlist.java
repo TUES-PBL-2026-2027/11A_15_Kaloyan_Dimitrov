@@ -61,6 +61,10 @@ public class Playlist {
         return tracks.remove(track);
     }
 
+    public Track removeTrackAt(int position) {
+        return tracks.remove(position);
+    }
+
     public Long getId() {
         return id;
     }
