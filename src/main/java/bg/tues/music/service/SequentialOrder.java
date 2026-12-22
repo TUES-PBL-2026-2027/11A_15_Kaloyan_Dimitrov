@@ -11,6 +11,11 @@ public class SequentialOrder implements PlaybackOrder {
     private static final int STEP = 1;
 
     @Override
+    public PlaybackOrderType type() {
+        return PlaybackOrderType.SEQUENTIAL;
+    }
+
+    @Override
     public Optional<Integer> next(List<Track> tracks, int currentPosition) {
         validatePosition(tracks, currentPosition);
         if (tracks.isEmpty()) {

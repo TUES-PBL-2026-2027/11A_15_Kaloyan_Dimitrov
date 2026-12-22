@@ -9,4 +9,6 @@ public interface PlaybackOrder {
     Optional<Integer> next(List<Track> tracks, int currentPosition);
 
     Optional<Integer> previous(List<Track> tracks, int currentPosition);
+
+    PlaybackOrderType type();
 }

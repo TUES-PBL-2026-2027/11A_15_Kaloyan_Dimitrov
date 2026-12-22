@@ -2,14 +2,12 @@ package bg.tues.music.service;
 
 import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Track;
-import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-@Service
 public class Player {
     private static final int NO_POSITION = -1;
     private static final int FIRST_POSITION = 0;
@@ -53,6 +51,14 @@ public class Player {
             return Optional.empty();
         }
         return Optional.of(queue.get(currentPosition));
+    }
+
+    public List<Track> getQueue() {
+        return queue;
+    }
+
+    public PlaybackOrderType getPlaybackOrderType() {
+        return playbackOrder.type();
     }
 
     public void setPlaybackOrder(PlaybackOrder playbackOrder) {

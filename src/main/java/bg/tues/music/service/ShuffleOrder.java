@@ -25,6 +25,11 @@ public class ShuffleOrder implements PlaybackOrder {
     }
 
     @Override
+    public PlaybackOrderType type() {
+        return PlaybackOrderType.SHUFFLE;
+    }
+
+    @Override
     public Optional<Integer> next(List<Track> tracks, int currentPosition) {
         validatePosition(tracks, currentPosition);
         if (tracks.isEmpty()) {
