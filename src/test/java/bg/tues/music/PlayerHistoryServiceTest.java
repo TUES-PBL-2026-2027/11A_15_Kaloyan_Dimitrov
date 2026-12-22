@@ -1,0 +1,118 @@
+package bg.tues.music;
+
+import bg.tues.music.model.HistoryEntry;
+import bg.tues.music.model.Playlist;
+import bg.tues.music.model.Song;
+import bg.tues.music.model.Track;
+import bg.tues.music.repository.HistoryRepository;
+import bg.tues.music.service.EmptyPlaylistException;
+import bg.tues.music.service.HistoryService;
+import bg.tues.music.service.Player;
+import bg.tues.music.service.RepeatOrder;
+import bg.tues.music.service.SequentialOrder;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class PlayerHistoryServiceTest {
+    private static final Instant PLAYED_AT = Instant.parse("2026-12-22T16:00:00Z");
+
+    @Mock
+    private HistoryRepository historyRepository;
+
+    private HistoryService historyService;
+    private Player player;
+
+    @BeforeEach
+    void setUp() {
+        Clock fixedClock = Clock.fixed(PLAYED_AT, ZoneOffset.UTC);
+        historyService = new HistoryService(historyRepository, fixedClock);
+        player = new Player(new SequentialOrder());
+        player.addListener(historyService);
+    }
+
+    @Test
+    void playingTrackSavesHistoryEntryWithClockTime() {
+        Track track = new Song("Track", "Artist", 120, "track.wav");
+
+        player.play(track);
+
+        ArgumentCaptor<HistoryEntry> entryCaptor = ArgumentCaptor.forClass(HistoryEntry.class);
+        verify(historyRepository).save(entryCaptor.capture());
+        assertSame(track, entryCaptor.getValue().getTrack());
+        assertEquals(PLAYED_AT, entryCaptor.getValue().getPlayedAt());
+        assertEquals(track, player.getCurrentTrack().orElseThrow());
+    }
+
+    @Test
+    void advancingToNextTrackSavesAnotherHistoryEntry() {
+        Track first = new Song("First", "Artist", 120, "first.wav");
+        Track second = new Song("Second", "Artist", 120, "second.wav");
+        Playlist playlist = new Playlist("Queue");
+        playlist.addTrack(first);
+        playlist.addTrack(second);
+
+        player.playPlaylist(playlist);
+        assertEquals(second, player.next().orElseThrow());
+
+        ArgumentCaptor<HistoryEntry> entryCaptor = ArgumentCaptor.forClass(HistoryEntry.class);
+        verify(historyRepository, org.mockito.Mockito.times(2)).save(entryCaptor.capture());
+        assertEquals(List.of(first, second),
+                entryCaptor.getAllValues().stream().map(HistoryEntry::getTrack).toList());
+        assertEquals(List.of(PLAYED_AT, PLAYED_AT),
+                entryCaptor.getAllValues().stream().map(HistoryEntry::getPlayedAt).toList());
+    }
+
+    @Test
+    void playingEmptyPlaylistThrowsWithoutSavingHistory() {
+        Playlist emptyPlaylist = new Playlist("Empty");
+
+        assertThrows(
+                EmptyPlaylistException.class,
+                () -> player.playPlaylist(emptyPlaylist));
+
+        verifyNoInteractions(historyRepository);
+    }
+
+    @Test
+    void playbackOrderCanBeChangedWhilePlaying() {
+        Track first = new Song("First", "Artist", 120, "first.wav");
+        Track second = new Song("Second", "Artist", 120, "second.wav");
+        Playlist playlist = new Playlist("Queue");
+        playlist.addTrack(first);
+        playlist.addTrack(second);
+        player.playPlaylist(playlist);
+
+        player.setPlaybackOrder(new RepeatOrder());
+
+        assertEquals(second, player.previous().orElseThrow());
+        verify(historyRepository, org.mockito.Mockito.times(2)).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void listHistoryUsesNewestFirstRepositoryOrder() {
+        List<HistoryEntry> newestFirst = List.of(
+                new HistoryEntry(new Song("New", "Artist", 120, "new.wav"), PLAYED_AT),
+                new HistoryEntry(new Song("Old", "Artist", 120, "old.wav"), PLAYED_AT.minusSeconds(60)));
+        when(historyRepository.findAllByOrderByPlayedAtDesc()).thenReturn(newestFirst);
+
+        assertSame(newestFirst, historyService.listHistory());
+        verify(historyRepository).findAllByOrderByPlayedAtDesc();
+    }
+}

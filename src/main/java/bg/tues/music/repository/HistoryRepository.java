@@ -1,0 +1,10 @@
+package bg.tues.music.repository;
+
+import bg.tues.music.model.HistoryEntry;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface HistoryRepository extends JpaRepository<HistoryEntry, Long> {
+    List<HistoryEntry> findAllByOrderByPlayedAtDesc();
+}
