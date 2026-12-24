@@ -29,3 +29,4 @@ target/
 *.db
 *.sqlite
 .env
+/media/
