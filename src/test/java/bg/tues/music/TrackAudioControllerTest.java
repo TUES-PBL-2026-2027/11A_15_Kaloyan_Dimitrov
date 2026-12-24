@@ -1,5 +1,6 @@
 package bg.tues.music;
 
+import bg.tues.music.service.MediaFileNotFoundException;
 import bg.tues.music.service.TrackAudioNotFoundException;
 import bg.tues.music.service.TrackAudioService;
 import bg.tues.music.service.TrackNotFoundException;
@@ -73,6 +74,18 @@ class TrackAudioControllerTest {
     void missingAudioReturnsNotFoundProblemDetail() throws Exception {
         when(trackAudioService.getAudio(1L)).thenThrow(
                 new TrackAudioNotFoundException("Paper Satellites", "songs/sample-01.wav"));
+
+        mockMvc.perform(get("/api/tracks/1/audio"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(
+                        "Audio file for track 'Paper Satellites' was not found: songs/sample-01.wav"));
+    }
+
+    @Test
+    void mediaLibraryMissingAudioReturnsNotFoundProblemDetail() throws Exception {
+        when(trackAudioService.getAudio(1L)).thenThrow(
+                new MediaFileNotFoundException("Paper Satellites", "songs/sample-01.wav"));
 
         mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isNotFound())
