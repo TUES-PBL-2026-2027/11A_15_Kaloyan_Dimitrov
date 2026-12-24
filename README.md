@@ -23,6 +23,8 @@ Get-Content .env | ForEach-Object {
 
 The database service uses the values in `.env`; the PowerShell commands also load the application connection settings into the current shell.
 
+The bundled sample catalogue uses original, generated 30-second WAV preview clips; the catalogue durations remain unchanged. To use your own audio instead, set `MEDIA_DIR` to a directory containing files at the relative paths in `sample-tracks.csv` before starting the application. The audio endpoint supports byte-range requests for seeking.
+
 ## Tests
 
 ```shell

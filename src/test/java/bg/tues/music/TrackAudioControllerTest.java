@@ -1,24 +1,25 @@
 package bg.tues.music;
 
-import bg.tues.music.model.Song;
-import bg.tues.music.model.Track;
-import bg.tues.music.service.LibraryService;
-import bg.tues.music.service.MediaLibrary;
+import bg.tues.music.service.MediaFileNotFoundException;
+import bg.tues.music.service.TrackAudioNotFoundException;
+import bg.tues.music.service.TrackAudioService;
 import bg.tues.music.service.TrackNotFoundException;
-import bg.tues.music.web.TrackAudioController;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -26,95 +27,89 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(TrackAudioController.class)
+@WebMvcTest(bg.tues.music.web.TrackAudioController.class)
 class TrackAudioControllerTest {
-    private static final long TRACK_ID = 17L;
-    private static final byte[] AUDIO_BYTES = {
-            0, 1, 2, 3, 4, 5, 6, 7, 8, 9
-    };
+    @TempDir
+    private Path tempDirectory;
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private LibraryService libraryService;
-
-    @MockitoBean
-    private MediaLibrary mediaLibrary;
-
-    @TempDir
-    private Path tempDirectory;
-
-    private Track track;
-    private Path audioFile;
-
-    @BeforeEach
-    void setUp() throws IOException {
-        track = new Song("Test Track", "Test Artist", 120, "songs/test.wav");
-        audioFile = tempDirectory.resolve("test.wav");
-        Files.write(audioFile, AUDIO_BYTES);
-        when(libraryService.getById(TRACK_ID)).thenReturn(track);
-        when(mediaLibrary.resolve(track)).thenReturn(audioFile);
-    }
+    private TrackAudioService trackAudioService;
 
     @Test
-    void streamsWholeAudioFileWithWavContentType() throws Exception {
-        mockMvc.perform(get("/api/tracks/{id}/audio", TRACK_ID))
+    void servesBundledAudioWithByteRangesForSeeking() throws Exception {
+        ClassPathResource audio = new ClassPathResource("media/songs/sample-01.wav");
+        byte[] audioBytes = audio.getInputStream().readAllBytes();
+        when(trackAudioService.getAudio(1L)).thenReturn(audio);
+
+        mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.valueOf("audio/wav")))
-                .andExpect(content().bytes(AUDIO_BYTES))
-                .andExpect(header().string("Accept-Ranges", "bytes"));
-    }
+                .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
+                .andExpect(content().bytes(audioBytes));
 
-    @Test
-    void streamsRequestedByteRangeAsPartialContent() throws Exception {
-        mockMvc.perform(get("/api/tracks/{id}/audio", TRACK_ID)
-                        .header("Range", "bytes=2-5"))
+        mockMvc.perform(get("/api/tracks/1/audio").header(HttpHeaders.RANGE, "bytes=0-43"))
                 .andExpect(status().isPartialContent())
                 .andExpect(content().contentType(MediaType.valueOf("audio/wav")))
-                .andExpect(content().bytes(new byte[]{2, 3, 4, 5}))
-                .andExpect(header().string("Content-Range", "bytes 2-5/10"))
-                .andExpect(header().string("Accept-Ranges", "bytes"));
+                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 0-43/" + audioBytes.length))
+                .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
+                .andExpect(result -> assertTrue(Arrays.equals(
+                        Arrays.copyOfRange(audioBytes, 0, 44),
+                        result.getResponse().getContentAsByteArray())));
     }
 
     @Test
-    void unknownTrackReturnsNotFoundProblem() throws Exception {
-        when(libraryService.getById(TRACK_ID)).thenThrow(new TrackNotFoundException(TRACK_ID));
+    void unknownTrackReturnsNotFoundProblemDetail() throws Exception {
+        when(trackAudioService.getAudio(1L)).thenThrow(new TrackNotFoundException(1L));
 
-        mockMvc.perform(get("/api/tracks/{id}/audio", TRACK_ID))
+        mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.detail").value("Track with id 17 was not found"));
+                .andExpect(jsonPath("$.detail").value("Track with id 1 was not found"));
     }
 
     @Test
-    void missingAudioFileReturnsNotFoundProblemNamingTrack() throws Exception {
-        when(mediaLibrary.resolve(track)).thenAnswer(invocation ->
-                new MediaLibrary(tempDirectory.toString())
-                        .resolve(invocation.getArgument(0)));
+    void missingAudioReturnsNotFoundProblemDetail() throws Exception {
+        when(trackAudioService.getAudio(1L)).thenThrow(
+                new TrackAudioNotFoundException("Paper Satellites", "songs/sample-01.wav"));
 
-        mockMvc.perform(get("/api/tracks/{id}/audio", TRACK_ID))
+        mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.detail").value(
-                        "Audio file for track 'Test Track' was not found: songs/test.wav"));
+                        "Audio file for track 'Paper Satellites' was not found: songs/sample-01.wav"));
     }
 
     @Test
-    void choosesContentTypeFromMp3AndOggExtensions() throws Exception {
-        Path mp3File = tempDirectory.resolve("test.mp3");
-        Files.write(mp3File, AUDIO_BYTES);
-        when(mediaLibrary.resolve(track)).thenReturn(mp3File);
-        mockMvc.perform(get("/api/tracks/{id}/audio", TRACK_ID))
+    void mediaLibraryMissingAudioReturnsNotFoundProblemDetail() throws Exception {
+        when(trackAudioService.getAudio(1L)).thenThrow(
+                new MediaFileNotFoundException("Paper Satellites", "songs/sample-01.wav"));
+
+        mockMvc.perform(get("/api/tracks/1/audio"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value(
+                        "Audio file for track 'Paper Satellites' was not found: songs/sample-01.wav"));
+    }
+
+    @Test
+    void servesMp3AndOggWithTheirMediaTypes() throws Exception {
+        byte[] audioBytes = {1, 2, 3};
+        Path mp3File = tempDirectory.resolve("sample.mp3");
+        Files.write(mp3File, audioBytes);
+        when(trackAudioService.getAudio(1L)).thenReturn(new FileSystemResource(mp3File));
+
+        mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.valueOf("audio/mpeg")));
 
-        Path oggFile = tempDirectory.resolve("test.ogg");
-        Files.write(oggFile, AUDIO_BYTES);
-        when(mediaLibrary.resolve(track)).thenReturn(oggFile);
-        mockMvc.perform(get("/api/tracks/{id}/audio", TRACK_ID))
+        Path oggFile = tempDirectory.resolve("sample.ogg");
+        Files.write(oggFile, audioBytes);
+        when(trackAudioService.getAudio(1L)).thenReturn(new FileSystemResource(oggFile));
+
+        mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.valueOf("audio/ogg")));
     }
