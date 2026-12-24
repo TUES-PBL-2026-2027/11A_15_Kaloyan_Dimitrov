@@ -73,7 +73,9 @@ export function renderTracks(container, tracks, { history = false } = {}) {
 
 export async function loadLibrary(search = "") {
   const query = search.trim();
-  const path = `/api/tracks?search=${encodeURIComponent(query)}`;
+  const path = query
+    ? `/api/tracks?search=${encodeURIComponent(query)}`
+    : "/api/tracks";
   const tracks = await get(path);
   count.textContent = `${tracks.length} ${tracks.length === 1 ? "track" : "tracks"}`;
   renderTracks(trackList, tracks);

@@ -3,6 +3,7 @@ package bg.tues.music.web;
 import bg.tues.music.service.EmptyPlaylistException;
 import bg.tues.music.service.InvalidInputException;
 import bg.tues.music.service.PlaylistNotFoundException;
+import bg.tues.music.service.TrackAudioNotFoundException;
 import bg.tues.music.service.TrackNotFoundException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -30,6 +31,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({TrackNotFoundException.class, PlaylistNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
+        return problem(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(TrackAudioNotFoundException.class)
+    public ProblemDetail handleAudioNotFound(TrackAudioNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 

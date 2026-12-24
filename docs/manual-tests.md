@@ -2,8 +2,8 @@
 
 ## Preparation
 
-- Start PostgreSQL and the application as described in the project README.
-- Activate the `demo` profile to generate playable demo audio.
+- Start PostgreSQL and the application as described in the project README. The bundled original synthetic WAV preview clips are available by default; no demo profile is required for audio.
+- To use real audio files instead, set `MEDIA_DIR` to a directory containing files at the relative paths in `sample-tracks.csv`.
 - Open `http://localhost:8080/` in one browser tab. Keep the same tab for playback and history checks.
 
 ## 1. Library and search

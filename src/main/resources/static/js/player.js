@@ -7,15 +7,41 @@ const previousButton = document.querySelector("#previous-track");
 const nextButton = document.querySelector("#next-track");
 const togglePlaybackButton = document.querySelector("#toggle-playback");
 const orderSelect = document.querySelector("#playback-order");
+const seekBar = document.querySelector("#seek-bar");
+const currentTimeDisplay = document.querySelector("#current-time");
+const durationDisplay = document.querySelector("#duration-time");
+const playIcon = document.querySelector("#play-icon");
+const pauseIcon = document.querySelector("#pause-icon");
 
 let playerState = { currentTrack: null, queue: [], order: "SEQUENTIAL" };
 let currentPosition = -1;
 
 function updatePlaybackButton() {
   const isPlaying = !audio.paused;
-  togglePlaybackButton.textContent = isPlaying ? "Pause" : "Play";
   togglePlaybackButton.setAttribute("aria-label", isPlaying ? "Pause playback" : "Play playback");
   togglePlaybackButton.setAttribute("aria-pressed", String(isPlaying));
+  playIcon.hidden = isPlaying;
+  pauseIcon.hidden = !isPlaying;
+}
+
+function formatTime(seconds) {
+  const totalSeconds = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${remainingSeconds}`;
+}
+
+function updateProgress() {
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+  const currentTime = duration > 0 && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+  const progress = duration > 0 ? Math.min(currentTime / duration, 1) : 0;
+
+  currentTimeDisplay.textContent = formatTime(currentTime);
+  durationDisplay.textContent = formatTime(duration);
+  seekBar.value = String(Math.round(progress * Number(seekBar.max)));
+  seekBar.style.setProperty("--seek-progress", `${progress * 100}%`);
+  seekBar.disabled = !playerState.currentTrack || duration === 0;
+  seekBar.setAttribute("aria-valuetext", `${formatTime(currentTime)} of ${formatTime(duration)}`);
 }
 
 function startPlayback() {
@@ -45,6 +71,7 @@ function updatePlayer(state, shouldPlay = false, position = null) {
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
+    updateProgress();
     updatePlaybackButton();
     return;
   }
@@ -59,6 +86,7 @@ function updatePlayer(state, shouldPlay = false, position = null) {
   if (shouldPlay) {
     startPlayback();
   }
+  updateProgress();
 }
 
 export async function playTrack(trackId) {
@@ -118,6 +146,20 @@ togglePlaybackButton.addEventListener("click", () => {
   }
 });
 
+seekBar.addEventListener("input", () => {
+  const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+  const progress = Number(seekBar.value) / Number(seekBar.max);
+  seekBar.style.setProperty("--seek-progress", `${progress * 100}%`);
+  currentTimeDisplay.textContent = formatTime(duration * progress);
+  seekBar.setAttribute("aria-valuetext", `${formatTime(duration * progress)} of ${formatTime(duration)}`);
+});
+
+seekBar.addEventListener("change", () => {
+  if (Number.isFinite(audio.duration) && audio.duration > 0) {
+    audio.currentTime = Number(seekBar.value) / Number(seekBar.max) * audio.duration;
+  }
+});
+
 orderSelect.addEventListener("change", () => {
   put("/api/player/order", { order: orderSelect.value })
     .then((state) => updatePlayer(state, false, currentPosition))
@@ -137,6 +179,10 @@ audio.addEventListener("ended", () => {
   moveTrack("next", true).catch(() => {});
 });
 
+audio.addEventListener("loadedmetadata", updateProgress);
+audio.addEventListener("durationchange", updateProgress);
+audio.addEventListener("timeupdate", updateProgress);
+audio.addEventListener("emptied", updateProgress);
 audio.addEventListener("play", updatePlaybackButton);
 audio.addEventListener("pause", updatePlaybackButton);
 

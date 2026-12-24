@@ -81,19 +81,50 @@
   </main>
 
   <footer class="player-bar" aria-label="Audio player">
-    <div class="player-topline">
-      <div class="now-playing">
-        <p class="eyebrow">NOW PLAYING</p>
-        <p id="now-playing-title" class="now-playing-title">Choose a track to begin</p>
-        <p id="now-playing-creator" class="now-playing-creator">Your next favorite is waiting.</p>
+    <div class="player-progress">
+      <label class="sr-only" for="seek-bar">Seek in track</label>
+      <input id="seek-bar" class="seek-slider" type="range" min="0" max="1000" step="1" value="0" disabled>
+    </div>
+    <div class="player-main">
+      <div class="player-transport" aria-label="Playback controls">
+        <button id="previous-track" class="player-control" type="button" aria-label="Previous track" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="5" width="3" height="14" rx="1"></rect>
+            <path d="M20 5 8 12l12 7V5Z"></path>
+          </svg>
+        </button>
+        <button id="toggle-playback" class="player-control player-toggle" type="button" aria-label="Play playback" aria-pressed="false" disabled>
+          <svg id="play-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 4.8c0-.8.9-1.3 1.6-.9l11 7.2a1.1 1.1 0 0 1 0 1.8l-11 7.2c-.7.4-1.6-.1-1.6-.9V4.8Z"></path>
+          </svg>
+          <svg id="pause-icon" viewBox="0 0 24 24" aria-hidden="true" hidden>
+            <rect x="5" y="4" width="5" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="5" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <button id="next-track" class="player-control" type="button" aria-label="Next track" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m4 5 12 7-12 7V5Z"></path>
+            <rect x="17" y="5" width="3" height="14" rx="1"></rect>
+          </svg>
+        </button>
+        <p class="player-time" aria-live="off">
+          <span id="current-time">0:00</span>
+          <span aria-hidden="true"> / </span>
+          <span id="duration-time">0:00</span>
+        </p>
       </div>
-      <div class="player-actions">
-        <button id="previous-track" class="icon-button" type="button" aria-label="Previous track" disabled>‹</button>
-        <button id="toggle-playback" class="text-button play-toggle" type="button" aria-label="Play playback" disabled>Play</button>
-        <button id="next-track" class="icon-button" type="button" aria-label="Next track" disabled>›</button>
+      <div class="player-track-info">
+        <div class="player-art" aria-hidden="true"><span>♫</span></div>
+        <div class="now-playing">
+          <p id="now-playing-title" class="now-playing-title">Choose a track to begin</p>
+          <p id="now-playing-creator" class="now-playing-creator">Your next favorite is waiting.</p>
+        </div>
+      </div>
+      <div class="player-options">
         <div class="field order-field">
-          <label for="playback-order">Playback order</label>
-          <select id="playback-order" name="order">
+          <label class="sr-only" for="playback-order">Playback order</label>
+          <select id="playback-order" name="order" aria-label="Playback order">
             <option value="SEQUENTIAL">Sequential</option>
             <option value="SHUFFLE">Shuffle</option>
             <option value="REPEAT">Repeat</option>
@@ -101,7 +132,7 @@
         </div>
       </div>
     </div>
-    <audio id="audio-player" controls preload="metadata"></audio>
+    <audio id="audio-player" preload="metadata"></audio>
   </footer>
 </body>
 </html>
