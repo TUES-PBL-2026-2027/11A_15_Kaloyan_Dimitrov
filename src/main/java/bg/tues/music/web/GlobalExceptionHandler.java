@@ -29,13 +29,12 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
-    @ExceptionHandler({TrackNotFoundException.class, PlaylistNotFoundException.class})
+    @ExceptionHandler({
+            TrackNotFoundException.class,
+            PlaylistNotFoundException.class,
+            TrackAudioNotFoundException.class
+    })
     public ProblemDetail handleNotFound(RuntimeException exception) {
-        return problem(HttpStatus.NOT_FOUND, exception.getMessage());
-    }
-
-    @ExceptionHandler(TrackAudioNotFoundException.class)
-    public ProblemDetail handleAudioNotFound(TrackAudioNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 

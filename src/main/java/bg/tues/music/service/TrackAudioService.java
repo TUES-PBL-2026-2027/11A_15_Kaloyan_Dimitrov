@@ -32,36 +32,40 @@ public class TrackAudioService {
         try {
             relativePath = Path.of(track.getAudioPath()).normalize();
         } catch (InvalidPathException exception) {
-            throw new TrackAudioNotFoundException(trackId);
+            throw audioNotFound(track);
         }
 
         if (relativePath.isAbsolute() || relativePath.startsWith("..")) {
-            throw new TrackAudioNotFoundException(trackId);
+            throw audioNotFound(track);
         }
 
         if (mediaDirectory == null) {
             String classpathLocation = "media/" + relativePath.toString().replace('\\', '/');
             Resource resource = new ClassPathResource(classpathLocation);
             if (!resource.exists() || !resource.isReadable()) {
-                throw new TrackAudioNotFoundException(trackId);
+                throw audioNotFound(track);
             }
             return resource;
         }
 
         Path audioFile = mediaDirectory.resolve(relativePath).normalize();
         if (!audioFile.startsWith(mediaDirectory) || !Files.isRegularFile(audioFile) || !Files.isReadable(audioFile)) {
-            throw new TrackAudioNotFoundException(trackId);
+            throw audioNotFound(track);
         }
 
         try {
             Path realMediaDirectory = mediaDirectory.toRealPath();
             Path realAudioFile = audioFile.toRealPath();
             if (!realAudioFile.startsWith(realMediaDirectory)) {
-                throw new TrackAudioNotFoundException(trackId);
+                throw audioNotFound(track);
             }
             return new FileSystemResource(realAudioFile);
         } catch (IOException exception) {
-            throw new TrackAudioNotFoundException(trackId);
+            throw audioNotFound(track);
         }
+    }
+
+    private static TrackAudioNotFoundException audioNotFound(Track track) {
+        return new TrackAudioNotFoundException(track.getTitle(), track.getAudioPath());
     }
 }

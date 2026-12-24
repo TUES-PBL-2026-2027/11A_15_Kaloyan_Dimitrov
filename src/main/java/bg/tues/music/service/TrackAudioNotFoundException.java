@@ -1,7 +1,7 @@
 package bg.tues.music.service;
 
 public class TrackAudioNotFoundException extends RuntimeException {
-    public TrackAudioNotFoundException(long trackId) {
-        super("Audio for track with id " + trackId + " was not found");
+    public TrackAudioNotFoundException(String trackTitle, String audioPath) {
+        super("Audio file for track '" + trackTitle + "' was not found: " + audioPath);
     }
 }
