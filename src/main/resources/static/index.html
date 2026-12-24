@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111312">
+  <title>TuesTune — Your music library</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/library.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="TuesTune home">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span>TuesTune</span>
+    </a>
+    <p class="header-note">Your music, your space.</p>
+  </header>
+
+  <nav class="primary-nav" aria-label="Main navigation">
+    <button class="nav-link is-active" type="button" data-view="library" aria-controls="library-view" aria-current="page">Library</button>
+    <button class="nav-link" type="button" data-view="playlists" aria-controls="playlists-view">Playlists</button>
+    <button class="nav-link" type="button" data-view="history" aria-controls="history-view">History</button>
+  </nav>
+
+  <div id="message-bar" class="message-bar" role="alert" hidden>
+    <p id="message-text"></p>
+    <button id="message-dismiss" class="message-dismiss" type="button" aria-label="Dismiss message">×</button>
+  </div>
+
+  <main class="page-content">
+    <section id="library-view" class="view-panel" aria-labelledby="library-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">COLLECTION</p>
+          <h1 id="library-title">Your library</h1>
+          <p class="section-description">Find a track and make it yours for the moment.</p>
+        </div>
+        <span id="library-count" class="count-badge" aria-live="polite"></span>
+      </div>
+
+      <form id="search-form" class="search-form">
+        <label class="sr-only" for="track-search">Search tracks</label>
+        <input id="track-search" name="search" type="search" placeholder="Search title or artist">
+        <button class="button button-dark" type="submit">Search</button>
+      </form>
+
+      <div id="library-list" class="track-list" aria-live="polite"></div>
+    </section>
+
+    <section id="playlists-view" class="view-panel" aria-labelledby="playlists-title" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">MADE BY YOU</p>
+          <h1 id="playlists-title">Playlists</h1>
+          <p class="section-description">Gather a few favorites into one place.</p>
+        </div>
+      </div>
+
+      <form id="create-playlist-form" class="create-form">
+        <div class="field">
+          <label for="playlist-name">New playlist name</label>
+          <input id="playlist-name" name="name" type="text" placeholder="Late night listening">
+        </div>
+        <button class="button button-primary" type="submit">Create playlist</button>
+      </form>
+
+      <div id="playlists-list" class="playlist-list" aria-live="polite"></div>
+    </section>
+
+    <section id="history-view" class="view-panel" aria-labelledby="history-title" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">THE RECENT ROTATION</p>
+          <h1 id="history-title">Listening history</h1>
+          <p class="section-description">A trail of what you have been listening to.</p>
+        </div>
+      </div>
+      <div id="history-list" class="track-list" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="player-bar" aria-label="Audio player">
+    <div class="player-topline">
+      <div class="now-playing">
+        <p class="eyebrow">NOW PLAYING</p>
+        <p id="now-playing-title" class="now-playing-title">Choose a track to begin</p>
+        <p id="now-playing-creator" class="now-playing-creator">Your next favorite is waiting.</p>
+      </div>
+      <div class="player-actions">
+        <button id="previous-track" class="icon-button" type="button" aria-label="Previous track" disabled>‹</button>
+        <button id="next-track" class="icon-button" type="button" aria-label="Next track" disabled>›</button>
+        <div class="field order-field">
+          <label for="playback-order">Playback order</label>
+          <select id="playback-order" name="order">
+            <option value="SEQUENTIAL">Sequential</option>
+            <option value="SHUFFLE">Shuffle</option>
+            <option value="REPEAT">Repeat</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <audio id="audio-player" controls preload="metadata"></audio>
+  </footer>
+</body>
+</html>
