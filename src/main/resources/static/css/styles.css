@@ -1,14 +1,14 @@
 :root {
   color-scheme: dark;
-  --page: #111312;
-  --surface: #191c1a;
-  --surface-raised: #202421;
-  --line: #303632;
-  --text: #f3f5f2;
-  --muted: #a0aaa2;
-  --accent: #c1f17b;
-  --accent-ink: #17200c;
-  --danger: #ffc1b7;
+  --page: #282741;
+  --surface: #32324a;
+  --surface-raised: #44688a;
+  --line: #44688a;
+  --text: #e8f5f5;
+  --muted: #c7e6e7;
+  --accent: #c7e6e7;
+  --accent-ink: #282741;
+  --danger: #e8f5f5;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -22,7 +22,7 @@ body {
   margin: 0;
   padding-bottom: 230px;
   background:
-    radial-gradient(ellipse at 82% 0, rgb(193 241 123 / 8%), transparent 36rem),
+    radial-gradient(ellipse at 82% 0, rgb(199 230 231 / 12%), transparent 36rem),
     var(--page);
   color: var(--text);
 }
@@ -184,7 +184,7 @@ select {
   border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  background: #141715;
+  background: #32324a;
   color: var(--text);
 }
 
@@ -230,7 +230,7 @@ a:focus-visible {
 .empty-state {
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: linear-gradient(110deg, var(--surface), #171a18);
+  background: linear-gradient(110deg, var(--surface), #363651);
 }
 
 .track-row {
@@ -299,6 +299,10 @@ a:focus-visible {
   border-radius: 8px;
   font-size: 0.8rem;
   font-weight: 650;
+}
+
+.play-toggle {
+  min-width: 62px;
 }
 
 .text-button.danger {
@@ -421,11 +425,11 @@ a:focus-visible {
   gap: 18px;
   padding: 13px 14px 13px 17px;
   transform: translateX(-50%);
-  border: 1px solid #783e37;
+  border: 1px solid var(--accent);
   border-radius: 11px;
-  background: #351f1d;
+  background: var(--surface-raised);
   box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
-  color: #ffe1dc;
+  color: var(--text);
 }
 
 .message-bar p {
@@ -449,7 +453,7 @@ a:focus-visible {
   left: 0;
   padding: 16px max(20px, calc((100% - 1000px) / 2)) 18px;
   border-top: 1px solid var(--line);
-  background: rgb(20 23 21 / 96%);
+  background: rgb(40 39 65 / 96%);
   box-shadow: 0 -12px 40px rgb(0 0 0 / 22%);
   backdrop-filter: blur(16px);
 }
@@ -622,11 +626,11 @@ a:focus-visible {
 
   .track-row:hover,
   .playlist-card:hover {
-    border-color: #4a554c;
+    border-color: var(--muted);
   }
 
   .button-primary:hover {
     transform: translateY(-1px);
-    background: #d0f79c;
+    background: var(--text);
   }
 }

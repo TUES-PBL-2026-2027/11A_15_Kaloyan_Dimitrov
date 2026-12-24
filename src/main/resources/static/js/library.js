@@ -47,11 +47,14 @@ export function renderTracks(container, tracks, { history = false } = {}) {
     trackCreator.textContent = track.creator;
     details.append(trackTitle, trackCreator);
 
-    const meta = document.createElement("span");
+    const meta = document.createElement(history ? "time" : "span");
     meta.className = "track-meta";
-    meta.textContent = history
-      ? new Date(track.playedAt).toLocaleString()
-      : `${track.type} · ${formatDuration(track.durationSeconds)}`;
+    if (history) {
+      meta.dateTime = track.playedAt;
+      meta.textContent = new Date(track.playedAt).toLocaleString();
+    } else {
+      meta.textContent = `${track.type} · ${formatDuration(track.durationSeconds)}`;
+    }
 
     const action = document.createElement("button");
     action.className = "text-button";
