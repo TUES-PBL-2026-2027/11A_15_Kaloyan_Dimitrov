@@ -58,7 +58,4 @@ public class User {
         return password != null && passwordEncoder.matches(password, passwordHash);
     }
 
-    public String authenticationPassword() {
-        return passwordHash;
-    }
 }

@@ -2,6 +2,7 @@ package bg.tues.music.service;
 
 import bg.tues.music.model.User;
 import bg.tues.music.repository.UserRepository;
+import bg.tues.music.repository.UserCredentials;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -62,11 +63,11 @@ public class AuthenticationService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username)
+        UserCredentials credentials = userRepository.findCredentialsByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername())
-                .password(user.authenticationPassword())
+                .withUsername(credentials.getUsername())
+                .password(credentials.getPasswordHash())
                 .authorities("ROLE_USER")
                 .build();
     }

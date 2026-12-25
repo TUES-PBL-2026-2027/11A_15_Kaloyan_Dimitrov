@@ -16,6 +16,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -45,6 +47,7 @@ class PlayerSessionScopeTest {
         Track secondTrack = new Song("Second visitor", "Artist", 120, "second.wav");
         when(libraryService.getById(1L)).thenReturn(firstTrack);
         when(libraryService.getById(2L)).thenReturn(secondTrack);
+        when(libraryService.listAll()).thenReturn(List.of(firstTrack, secondTrack));
         MockHttpSession firstSession = new MockHttpSession();
         MockHttpSession secondSession = new MockHttpSession();
 
@@ -60,7 +63,8 @@ class PlayerSessionScopeTest {
         mockMvc.perform(get("/api/player").session(secondSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentTrack.title").value("Second visitor"))
-                .andExpect(jsonPath("$.queue[0].title").value("Second visitor"));
+                .andExpect(jsonPath("$.queue.length()").value(2))
+                .andExpect(jsonPath("$.queue[1].title").value("Second visitor"));
 
         verify(historyService).onTrackStarted(firstTrack);
         verify(historyService).onTrackStarted(secondTrack);

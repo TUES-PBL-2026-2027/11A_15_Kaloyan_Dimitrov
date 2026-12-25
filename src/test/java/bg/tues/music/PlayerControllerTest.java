@@ -60,18 +60,21 @@ class PlayerControllerTest {
 
     @Test
     void playTrackReturnsPlayerState() throws Exception {
+        Track first = song("First");
         Track track = song("Track");
+        Track third = song("Third");
         when(libraryService.getById(TRACK_ID)).thenReturn(track);
-        setPlayerState(track, List.of(track), PlaybackOrderType.SEQUENTIAL);
+        when(libraryService.listAll()).thenReturn(List.of(first, track, third));
+        setPlayerState(track, List.of(first, track, third), PlaybackOrderType.SEQUENTIAL);
 
         mockMvc.perform(post("/api/player/play-track/{trackId}", TRACK_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentTrack.title").value("Track"))
                 .andExpect(jsonPath("$.order").value("SEQUENTIAL"))
-                .andExpect(jsonPath("$.queue.length()").value(1))
-                .andExpect(jsonPath("$.queue[0].title").value("Track"));
+                .andExpect(jsonPath("$.queue.length()").value(3))
+                .andExpect(jsonPath("$.queue[1].title").value("Track"));
 
-        verify(player).play(track);
+        verify(player).playQueue(List.of(first, track, third), track);
     }
 
     @Test
