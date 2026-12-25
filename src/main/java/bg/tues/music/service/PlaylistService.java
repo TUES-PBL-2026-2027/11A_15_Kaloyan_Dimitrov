@@ -16,14 +16,15 @@ public class PlaylistService {
     private final PlaylistRepository playlistRepository;
     private final TrackRepository trackRepository;
     private final UserRepository userRepository;
+    private final AuthenticationService authenticationService;
 
     public PlaylistService(PlaylistRepository playlistRepository, TrackRepository trackRepository) {
         this.playlistRepository = playlistRepository;
         this.trackRepository = trackRepository;
         this.userRepository = null;
+        this.authenticationService = null;
     }
 
-    @Autowired
     public PlaylistService(
             PlaylistRepository playlistRepository,
             TrackRepository trackRepository,
@@ -31,6 +32,18 @@ public class PlaylistService {
         this.playlistRepository = playlistRepository;
         this.trackRepository = trackRepository;
         this.userRepository = userRepository;
+        this.authenticationService = null;
+    }
+
+    @Autowired
+    public PlaylistService(
+            PlaylistRepository playlistRepository,
+            TrackRepository trackRepository,
+            AuthenticationService authenticationService) {
+        this.playlistRepository = playlistRepository;
+        this.trackRepository = trackRepository;
+        this.userRepository = null;
+        this.authenticationService = authenticationService;
     }
 
     public Playlist createPlaylist(String name) {
@@ -39,7 +52,7 @@ public class PlaylistService {
         }
 
         String normalizedName = name.trim();
-        User user = demoUser();
+        User user = currentUser();
         if (user != null && playlistRepository.existsByUserAndName(user, normalizedName)) {
             throw new InvalidInputException("Playlist name already exists: " + normalizedName);
         }
@@ -53,19 +66,27 @@ public class PlaylistService {
     }
 
     public Playlist getPlaylist(long id) {
+        if (authenticationService != null) {
+            User user = currentUser();
+            return playlistRepository.findByIdAndUser(id, user)
+                    .orElseThrow(() -> new PlaylistNotFoundException(id));
+        }
         return playlistRepository.findById(id)
                 .orElseThrow(() -> new PlaylistNotFoundException(id));
     }
 
     public List<Playlist> listPlaylists() {
-        User user = demoUser();
+        User user = currentUser();
         return user == null
                 ? playlistRepository.findAll()
                 : playlistRepository.findAllByUser(user);
     }
 
     public void deletePlaylist(long id) {
-        if (!playlistRepository.existsById(id)) {
+        boolean exists = authenticationService == null
+                ? playlistRepository.existsById(id)
+                : playlistRepository.existsByIdAndUser(id, currentUser());
+        if (!exists) {
             throw new PlaylistNotFoundException(id);
         }
         playlistRepository.deleteById(id);
@@ -88,9 +109,13 @@ public class PlaylistService {
         return playlistRepository.save(playlist);
     }
 
-    private User demoUser() {
-        return userRepository == null
-                ? null
-                : userRepository.findByUsername("demo").orElse(null);
+    private User currentUser() {
+        if (authenticationService != null) {
+            return authenticationService.getCurrentUser();
+        }
+        if (userRepository != null) {
+            return userRepository.findByUsername("demo").orElse(null);
+        }
+        return null;
     }
 }

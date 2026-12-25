@@ -17,14 +17,15 @@ public class HistoryService implements PlaybackListener {
     private final HistoryRepository historyRepository;
     private final Clock clock;
     private final UserRepository userRepository;
+    private final AuthenticationService authenticationService;
 
     public HistoryService(HistoryRepository historyRepository, Clock clock) {
         this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
         this.clock = Objects.requireNonNull(clock, "Clock must not be null");
         this.userRepository = null;
+        this.authenticationService = null;
     }
 
-    @Autowired
     public HistoryService(
             HistoryRepository historyRepository,
             Clock clock,
@@ -32,24 +33,39 @@ public class HistoryService implements PlaybackListener {
         this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
         this.clock = Objects.requireNonNull(clock, "Clock must not be null");
         this.userRepository = userRepository;
+        this.authenticationService = null;
+    }
+
+    @Autowired
+    public HistoryService(
+            HistoryRepository historyRepository,
+            Clock clock,
+            AuthenticationService authenticationService) {
+        this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
+        this.clock = Objects.requireNonNull(clock, "Clock must not be null");
+        this.userRepository = null;
+        this.authenticationService = authenticationService;
     }
 
     @Override
     public void onTrackStarted(Track track) {
-        User user = demoUser();
+        User user = currentUser();
         historyRepository.save(user == null
                 ? new HistoryEntry(track, clock.instant())
                 : new HistoryEntry(user, track, clock.instant()));
     }
 
     public List<HistoryEntry> listHistory() {
-        User user = demoUser();
+        User user = currentUser();
         return user == null
                 ? historyRepository.findAllByOrderByPlayedAtDesc()
                 : historyRepository.findAllByUserOrderByPlayedAtDesc(user);
     }
 
-    private User demoUser() {
+    private User currentUser() {
+        if (authenticationService != null) {
+            return authenticationService.getCurrentUser();
+        }
         return userRepository == null
                 ? null
                 : userRepository.findByUsername("demo").orElse(null);

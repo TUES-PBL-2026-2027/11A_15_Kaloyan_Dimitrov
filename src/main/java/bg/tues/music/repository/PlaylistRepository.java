@@ -13,10 +13,14 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
     boolean existsByUserAndName(User user, String name);
 
     List<Playlist> findAllByUser(User user);
+    boolean existsByIdAndUser(Long id, User user);
 
     @Override
     @EntityGraph(attributePaths = "tracks")
     Optional<Playlist> findById(Long id);
+
+    @EntityGraph(attributePaths = "tracks")
+    Optional<Playlist> findByIdAndUser(Long id, User user);
 
     @Override
     @EntityGraph(attributePaths = "tracks")

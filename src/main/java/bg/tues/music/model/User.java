@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 
@@ -51,5 +52,13 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean passwordMatches(CharSequence password, PasswordEncoder passwordEncoder) {
+        return password != null && passwordEncoder.matches(password, passwordHash);
+    }
+
+    public String authenticationPassword() {
+        return passwordHash;
     }
 }

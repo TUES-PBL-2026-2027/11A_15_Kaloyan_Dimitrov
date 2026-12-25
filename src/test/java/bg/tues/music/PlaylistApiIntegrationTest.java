@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 @Testcontainers(disabledWithoutDocker = true)
 class PlaylistApiIntegrationTest {
     @Container
@@ -53,6 +54,7 @@ class PlaylistApiIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "demo")
     void managesPlaylistThroughApiAndRetainsTracksAfterPlaylistDeletion() throws Exception {
         List<Track> tracks = trackRepository.saveAll(List.of(
                 new Song("Flow Track One", "Flow Artist", 180, "flow/one.wav"),

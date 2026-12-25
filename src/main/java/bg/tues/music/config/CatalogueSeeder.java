@@ -39,7 +39,6 @@ public class CatalogueSeeder implements ApplicationRunner {
     private final UserRepository userRepository;
     private final Resource sampleTracks;
 
-    @Autowired
     public CatalogueSeeder(
             TrackRepository trackRepository,
             @Value("classpath:sample-tracks.csv") Resource sampleTracks) {
@@ -48,6 +47,7 @@ public class CatalogueSeeder implements ApplicationRunner {
         this.sampleTracks = sampleTracks;
     }
 
+    @Autowired
     public CatalogueSeeder(
             TrackRepository trackRepository,
             UserRepository userRepository,

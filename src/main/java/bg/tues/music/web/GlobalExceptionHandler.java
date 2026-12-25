@@ -3,9 +3,11 @@ package bg.tues.music.web;
 import bg.tues.music.service.EmptyPlaylistException;
 import bg.tues.music.service.InvalidInputException;
 import bg.tues.music.service.MediaFileNotFoundException;
+import bg.tues.music.service.InvalidCredentialsException;
 import bg.tues.music.service.PlaylistNotFoundException;
 import bg.tues.music.service.TrackAudioNotFoundException;
 import bg.tues.music.service.TrackNotFoundException;
+import bg.tues.music.service.UsernameTakenException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.context.MessageSourceResolvable;
@@ -28,6 +30,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidInputException.class)
     public ProblemDetail handleInvalidInput(InvalidInputException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(UsernameTakenException.class)
+    public ProblemDetail handleUsernameTaken(UsernameTakenException exception) {
+        return problem(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
+        return problem(HttpStatus.UNAUTHORIZED, exception.getMessage());
     }
 
     @ExceptionHandler({
