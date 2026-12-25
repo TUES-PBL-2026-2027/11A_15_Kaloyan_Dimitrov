@@ -2,7 +2,9 @@ package bg.tues.music;
 
 import bg.tues.music.model.Song;
 import bg.tues.music.model.Track;
+import bg.tues.music.model.User;
 import bg.tues.music.repository.TrackRepository;
+import bg.tues.music.repository.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -10,8 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -28,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 @Testcontainers(disabledWithoutDocker = true)
 class PlaylistApiIntegrationTest {
     @Container
@@ -45,6 +49,12 @@ class PlaylistApiIntegrationTest {
     @Autowired
     private TrackRepository trackRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", DATABASE::getJdbcUrl);
@@ -53,7 +63,11 @@ class PlaylistApiIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "playlist_test_user")
     void managesPlaylistThroughApiAndRetainsTracksAfterPlaylistDeletion() throws Exception {
+        userRepository.save(new User(
+                "playlist_test_user",
+                passwordEncoder.encode("playlist-test-password")));
         List<Track> tracks = trackRepository.saveAll(List.of(
                 new Song("Flow Track One", "Flow Artist", 180, "flow/one.wav"),
                 new Song("Flow Track Two", "Flow Artist", 190, "flow/two.wav")));

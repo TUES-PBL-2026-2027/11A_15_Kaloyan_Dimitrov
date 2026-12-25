@@ -27,6 +27,27 @@ public class Player {
         startTrack(FIRST_POSITION);
     }
 
+    public void playQueue(List<Track> tracks, Track selectedTrack) {
+        List<Track> checkedQueue = List.copyOf(
+                Objects.requireNonNull(tracks, "Queue must not be null"));
+        Track checkedTrack = Objects.requireNonNull(selectedTrack, "Selected track must not be null");
+        int selectedPosition = -1;
+        for (int position = 0; position < checkedQueue.size(); position++) {
+            Track queuedTrack = checkedQueue.get(position);
+            if (queuedTrack == checkedTrack
+                    || (queuedTrack.getId() != null && queuedTrack.getId().equals(checkedTrack.getId()))) {
+                selectedPosition = position;
+                break;
+            }
+        }
+        if (selectedPosition == -1) {
+            throw new IllegalArgumentException("Selected track must be in the queue");
+        }
+
+        queue = checkedQueue;
+        startTrack(selectedPosition);
+    }
+
     public void playPlaylist(Playlist playlist) {
         Objects.requireNonNull(playlist, "Playlist must not be null");
         List<Track> playlistTracks = List.copyOf(playlist.getTracks());

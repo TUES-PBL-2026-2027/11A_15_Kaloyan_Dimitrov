@@ -4,6 +4,8 @@ import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Track;
 import bg.tues.music.repository.PlaylistRepository;
 import bg.tues.music.repository.TrackRepository;
+import bg.tues.music.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,10 +14,28 @@ import java.util.List;
 public class PlaylistService {
     private final PlaylistRepository playlistRepository;
     private final TrackRepository trackRepository;
+    private final UserRepository userRepository;
+    private final CurrentUser currentUser;
 
-    public PlaylistService(PlaylistRepository playlistRepository, TrackRepository trackRepository) {
+    @Autowired
+    public PlaylistService(
+            PlaylistRepository playlistRepository,
+            TrackRepository trackRepository,
+            UserRepository userRepository,
+            CurrentUser currentUser) {
         this.playlistRepository = playlistRepository;
         this.trackRepository = trackRepository;
+        this.userRepository = userRepository;
+        this.currentUser = currentUser;
+    }
+
+    public PlaylistService(
+            PlaylistRepository playlistRepository,
+            TrackRepository trackRepository) {
+        this.playlistRepository = playlistRepository;
+        this.trackRepository = trackRepository;
+        this.userRepository = null;
+        this.currentUser = () -> 0L;
     }
 
     public Playlist createPlaylist(String name) {
@@ -24,24 +44,45 @@ public class PlaylistService {
         }
 
         String normalizedName = name.trim();
-        if (playlistRepository.existsByName(normalizedName)) {
+        long userId = currentUserId();
+        if (userId != 0L && playlistRepository.existsByUserIdAndName(userId, normalizedName)) {
+            throw new InvalidInputException("Playlist name already exists: " + normalizedName);
+        }
+        if (userId == 0L && playlistRepository.existsByName(normalizedName)) {
             throw new InvalidInputException("Playlist name already exists: " + normalizedName);
         }
 
-        return playlistRepository.save(new Playlist(normalizedName));
+        if (userId == 0L) {
+            return playlistRepository.save(new Playlist(normalizedName));
+        }
+        return playlistRepository.save(new Playlist(
+                userRepository.findById(userId).orElseThrow(),
+                normalizedName));
     }
 
     public Playlist getPlaylist(long id) {
-        return playlistRepository.findById(id)
+        long userId = currentUserId();
+        if (userId == 0L) {
+            return playlistRepository.findById(id)
+                    .orElseThrow(() -> new PlaylistNotFoundException(id));
+        }
+        return playlistRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new PlaylistNotFoundException(id));
     }
 
     public List<Playlist> listPlaylists() {
-        return playlistRepository.findAll();
+        long userId = currentUserId();
+        return userId == 0L
+                ? playlistRepository.findAll()
+                : playlistRepository.findAllByUserId(userId);
     }
 
     public void deletePlaylist(long id) {
-        if (!playlistRepository.existsById(id)) {
+        long userId = currentUserId();
+        boolean exists = userId == 0L
+                ? playlistRepository.existsById(id)
+                : playlistRepository.existsByIdAndUserId(id, userId);
+        if (!exists) {
             throw new PlaylistNotFoundException(id);
         }
         playlistRepository.deleteById(id);
@@ -62,5 +103,9 @@ public class PlaylistService {
         }
         playlist.removeTrackAt(position);
         return playlistRepository.save(playlist);
+    }
+
+    private long currentUserId() {
+        return currentUser == null ? 0L : currentUser.getId();
     }
 }

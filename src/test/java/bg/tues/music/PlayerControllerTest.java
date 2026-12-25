@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PlayerController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class PlayerControllerTest {
     private static final long TRACK_ID = 17L;
     private static final long PLAYLIST_ID = 11L;
@@ -58,18 +60,21 @@ class PlayerControllerTest {
 
     @Test
     void playTrackReturnsPlayerState() throws Exception {
+        Track first = song("First");
         Track track = song("Track");
+        Track third = song("Third");
         when(libraryService.getById(TRACK_ID)).thenReturn(track);
-        setPlayerState(track, List.of(track), PlaybackOrderType.SEQUENTIAL);
+        when(libraryService.listAll()).thenReturn(List.of(first, track, third));
+        setPlayerState(track, List.of(first, track, third), PlaybackOrderType.SEQUENTIAL);
 
         mockMvc.perform(post("/api/player/play-track/{trackId}", TRACK_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentTrack.title").value("Track"))
                 .andExpect(jsonPath("$.order").value("SEQUENTIAL"))
-                .andExpect(jsonPath("$.queue.length()").value(1))
-                .andExpect(jsonPath("$.queue[0].title").value("Track"));
+                .andExpect(jsonPath("$.queue.length()").value(3))
+                .andExpect(jsonPath("$.queue[1].title").value("Track"));
 
-        verify(player).play(track);
+        verify(player).playQueue(List.of(first, track, third), track);
     }
 
     @Test

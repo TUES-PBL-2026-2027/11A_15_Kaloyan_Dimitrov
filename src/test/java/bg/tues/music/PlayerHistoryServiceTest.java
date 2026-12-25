@@ -5,6 +5,9 @@ import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Song;
 import bg.tues.music.model.Track;
 import bg.tues.music.repository.HistoryRepository;
+import bg.tues.music.repository.UserRepository;
+import bg.tues.music.model.User;
+import bg.tues.music.service.CurrentUser;
 import bg.tues.music.service.EmptyPlaylistException;
 import bg.tues.music.service.HistoryService;
 import bg.tues.music.service.Player;
@@ -35,6 +38,12 @@ class PlayerHistoryServiceTest {
 
     @Mock
     private HistoryRepository historyRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private CurrentUser currentUser;
 
     private HistoryService historyService;
     private Player player;
@@ -114,5 +123,26 @@ class PlayerHistoryServiceTest {
 
         assertSame(newestFirst, historyService.listHistory());
         verify(historyRepository).findAllByOrderByPlayedAtDesc();
+    }
+
+    @Test
+    void playingTrackRecordsItForSignedInUserAndListingUsesOnlyThatUser() {
+        HistoryService ownedHistoryService =
+                new HistoryService(historyRepository, Clock.fixed(PLAYED_AT, ZoneOffset.UTC),
+                        userRepository, currentUser);
+        User user = new User("user_a", "hash");
+        Track track = new Song("Owned", "Artist", 120, "owned.wav");
+        when(currentUser.getId()).thenReturn(7L);
+        when(userRepository.findById(7L)).thenReturn(java.util.Optional.of(user));
+
+        ownedHistoryService.onTrackStarted(track);
+
+        ArgumentCaptor<HistoryEntry> captor = ArgumentCaptor.forClass(HistoryEntry.class);
+        verify(historyRepository).save(captor.capture());
+        assertSame(user, captor.getValue().getUser());
+        assertSame(track, captor.getValue().getTrack());
+
+        ownedHistoryService.listHistory();
+        verify(historyRepository).findAllByUserIdOrderByPlayedAtDesc(7L);
     }
 }

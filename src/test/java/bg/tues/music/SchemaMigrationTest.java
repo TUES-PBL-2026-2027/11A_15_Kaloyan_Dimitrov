@@ -48,6 +48,9 @@ class SchemaMigrationTest {
 
     @Test
     void trackAndPlaylistChecksRejectInvalidValues() throws SQLException {
+        try (Connection connection = openConnection()) {
+            insertUser(connection, "validation-user");
+        }
         assertSqlFails("INSERT INTO tracks (type, title, creator, duration_seconds, audio_path) "
                 + "VALUES ('ALBUM', 'Title', 'Creator', 1, 'audio.mp3')");
         assertSqlFails("INSERT INTO tracks (type, title, creator, duration_seconds, audio_path) "
@@ -58,7 +61,8 @@ class SchemaMigrationTest {
                 + "VALUES ('SONG', 'Title', 'Creator', 0, 'audio.mp3')");
         assertSqlFails("INSERT INTO tracks (type, title, creator, duration_seconds, audio_path) "
                 + "VALUES ('PODCAST', 'Title', 'Creator', 1, E'\\t\\n')");
-        assertSqlFails("INSERT INTO playlists (name) VALUES ('  ')");
+        assertSqlFails("INSERT INTO playlists (user_id, name) "
+                + "VALUES ((SELECT id FROM users LIMIT 1), '  ')");
     }
 
     @Test
@@ -67,7 +71,59 @@ class SchemaMigrationTest {
             insertPlaylist(connection, "Unique name");
         }
 
-        assertSqlFails("INSERT INTO playlists (name) VALUES ('Unique name')");
+        assertSqlFails("INSERT INTO playlists (user_id, name) "
+                + "VALUES ((SELECT id FROM users LIMIT 1), 'Unique name')");
+    }
+
+    @Test
+    void playlistNamesMayRepeatAcrossUsers() throws SQLException {
+        long firstUserId;
+        long secondUserId;
+        try (Connection connection = openConnection()) {
+            firstUserId = insertUser(connection, "first-user");
+            secondUserId = insertUser(connection, "second-user");
+            insertPlaylist(connection, firstUserId, "Shared name");
+            insertPlaylist(connection, secondUserId, "Shared name");
+        }
+
+        assertEquals(2, countRowsForUsers("Shared name"));
+    }
+
+    @Test
+    void userChecksRejectInvalidValuesAndDeletingUserCascades() throws SQLException {
+        assertSqlFails("INSERT INTO users (username, password_hash) VALUES ('  ', 'hash')");
+        assertSqlFails("INSERT INTO users (username, password_hash) VALUES ('valid', '  ')");
+
+        long userId;
+        long trackId;
+        long playlistId;
+        try (Connection connection = openConnection()) {
+            userId = insertUser(connection, "cascade-user");
+            trackId = insertTrack(connection, "SONG", "Cascade song", "Artist", 60, "cascade.mp3");
+            playlistId = insertPlaylist(connection, userId, "Cascade playlist");
+            insertPlaylistTrack(connection, playlistId, trackId, 0);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO history (user_id, track_id, played_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
+                    Statement.RETURN_GENERATED_KEYS)) {
+                statement.setLong(1, userId);
+                statement.setLong(2, trackId);
+                statement.executeUpdate();
+            }
+        }
+
+        try (Connection connection = openConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM users WHERE id = ?")) {
+            statement.setLong(1, userId);
+            statement.executeUpdate();
+        }
+
+        try (Connection connection = openConnection()) {
+            assertEquals(0, countRows(connection,
+                    "SELECT count(*) FROM playlists WHERE user_id = " + userId));
+            assertEquals(0, countRows(connection,
+                    "SELECT count(*) FROM history WHERE user_id = " + userId));
+        }
     }
 
     @Test
@@ -103,7 +159,8 @@ class SchemaMigrationTest {
 
             historyTrackId = insertTrack(connection, "PODCAST", "History episode", "Host", 60, "two.mp3");
             try (PreparedStatement statement = connection.prepareStatement(
-                    "INSERT INTO history (track_id, played_at) VALUES (?, CURRENT_TIMESTAMP)")) {
+                    "INSERT INTO history (user_id, track_id, played_at) "
+                            + "VALUES ((SELECT id FROM users LIMIT 1), ?, CURRENT_TIMESTAMP)")) {
                 statement.setLong(1, historyTrackId);
                 statement.executeUpdate();
             }
@@ -159,16 +216,37 @@ class SchemaMigrationTest {
     }
 
     private static long insertPlaylist(Connection connection, String name) throws SQLException {
+        long userId = insertUser(connection, "playlist-user");
+        return insertPlaylist(connection, userId, name);
+    }
+
+    private static long insertPlaylist(Connection connection, long userId, String name) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO playlists (name) VALUES (?)",
+                "INSERT INTO playlists (user_id, name) VALUES (?, ?)",
                 Statement.RETURN_GENERATED_KEYS)) {
-            statement.setString(1, name);
+            statement.setLong(1, userId);
+            statement.setString(2, name);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (!keys.next()) {
                     throw new SQLException("Playlist insert did not return a generated id");
                 }
                 return keys.getLong(1);
+            }
+        }
+    }
+
+    private static long insertUser(Connection connection, String username) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO users (username, password_hash) VALUES (?, 'test-password-hash') "
+                        + "ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username "
+                        + "RETURNING id")) {
+            statement.setString(1, username);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new SQLException("User insert did not return a generated id");
+                }
+                return resultSet.getLong(1);
             }
         }
     }
@@ -192,6 +270,18 @@ class SchemaMigrationTest {
              ResultSet resultSet = statement.executeQuery(sql)) {
             resultSet.next();
             return resultSet.getInt(1);
+        }
+    }
+
+    private static int countRowsForUsers(String playlistName) throws SQLException {
+        try (Connection connection = openConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT count(*) FROM playlists WHERE name = ?")) {
+            statement.setString(1, playlistName);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
         }
     }
 

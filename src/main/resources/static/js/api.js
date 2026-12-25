@@ -2,20 +2,34 @@ const messageBar = document.querySelector("#message-bar");
 const messageText = document.querySelector("#message-text");
 const dismissButton = document.querySelector("#message-dismiss");
 
-dismissButton.addEventListener("click", () => {
-  messageBar.hidden = true;
-});
+if (dismissButton) {
+  dismissButton.addEventListener("click", () => {
+    messageBar.hidden = true;
+  });
+}
 
 export function showMessage(message) {
-  messageText.textContent = message;
-  messageBar.hidden = false;
+  if (messageText && messageBar) {
+    messageText.textContent = message;
+    messageBar.hidden = false;
+  }
 }
 
 export async function request(path, { method = "GET", body } = {}) {
   const options = {
     method,
-    headers: { Accept: "application/json" }
+    headers: { Accept: "application/json" },
+    credentials: "same-origin"
   };
+
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const csrfCookie = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith("XSRF-TOKEN="));
+    if (csrfCookie) {
+      options.headers["X-XSRF-TOKEN"] = decodeURIComponent(csrfCookie.slice("XSRF-TOKEN=".length));
+    }
+  }
 
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -43,6 +57,12 @@ export async function request(path, { method = "GET", body } = {}) {
       }
     }
     showMessage(detail);
+    if (response.status === 401
+        && path !== "/api/auth/login"
+        && path !== "/api/auth/register"
+        && window.location.pathname !== "/login.html") {
+      window.location.assign("/login.html");
+    }
     throw new Error(detail);
   }
 

@@ -8,6 +8,26 @@ const searchForm = document.querySelector("#search-form");
 const searchInput = document.querySelector("#track-search");
 const navigationButtons = document.querySelectorAll("[data-view]");
 const panels = document.querySelectorAll(".view-panel");
+const signedInUsername = document.querySelector("#signed-in-username");
+const logoutButton = document.querySelector("#logout-button");
+
+async function initializeAuth() {
+  try {
+    const user = await get("/api/auth/me");
+    signedInUsername.textContent = user.username;
+  } catch {
+    return;
+  }
+}
+
+logoutButton.addEventListener("click", async () => {
+  try {
+    await post("/api/auth/logout");
+  } catch {
+    return;
+  }
+  window.location.assign("/login.html");
+});
 
 function formatDuration(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -130,8 +150,10 @@ document.querySelector("#create-playlist-form").addEventListener("submit", async
   } catch {}
 });
 
-loadLibrary().catch(() => {});
-loadPlaylists().catch(() => {});
-import("./history.js")
-  .then(({ loadHistory }) => loadHistory())
-  .catch(() => {});
+initializeAuth().then(() => {
+  loadLibrary().catch(() => {});
+  loadPlaylists().catch(() => {});
+  import("./history.js")
+    .then(({ loadHistory }) => loadHistory())
+    .catch(() => {});
+});

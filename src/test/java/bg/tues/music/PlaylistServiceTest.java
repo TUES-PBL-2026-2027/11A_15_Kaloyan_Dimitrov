@@ -5,6 +5,9 @@ import bg.tues.music.model.Song;
 import bg.tues.music.model.Track;
 import bg.tues.music.repository.PlaylistRepository;
 import bg.tues.music.repository.TrackRepository;
+import bg.tues.music.repository.UserRepository;
+import bg.tues.music.model.User;
+import bg.tues.music.service.CurrentUser;
 import bg.tues.music.service.InvalidInputException;
 import bg.tues.music.service.PlaylistNotFoundException;
 import bg.tues.music.service.PlaylistService;
@@ -36,11 +39,52 @@ class PlaylistServiceTest {
     @Mock
     private TrackRepository trackRepository;
 
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private CurrentUser currentUser;
+
     private PlaylistService playlistService;
 
     @BeforeEach
     void setUp() {
         playlistService = new PlaylistService(playlistRepository, trackRepository);
+    }
+
+    @Test
+    void signedInUserOnlyGetsOwnPlaylistsAndOwnsCreatedPlaylist() {
+        PlaylistService ownedService =
+                new PlaylistService(playlistRepository, trackRepository, userRepository, currentUser);
+        User userA = new User("user_a", "hash");
+        when(currentUser.getId()).thenReturn(7L);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(userA));
+        when(playlistRepository.existsByUserIdAndName(7L, "Favorites")).thenReturn(false);
+        when(playlistRepository.save(org.mockito.ArgumentMatchers.any(Playlist.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Playlist created = ownedService.createPlaylist("Favorites");
+        assertSame(userA, created.getUser());
+        verify(playlistRepository).existsByUserIdAndName(7L, "Favorites");
+    }
+
+    @Test
+    void signedInUserCannotReadChangeOrDeleteAnotherUsersPlaylist() {
+        PlaylistService ownedService =
+                new PlaylistService(playlistRepository, trackRepository, userRepository, currentUser);
+        when(currentUser.getId()).thenReturn(7L);
+        when(playlistRepository.findByIdAndUserId(22L, 7L)).thenReturn(Optional.empty());
+        when(playlistRepository.existsByIdAndUserId(22L, 7L)).thenReturn(false);
+
+        assertThrows(PlaylistNotFoundException.class,
+                () -> ownedService.getPlaylist(22L));
+        assertThrows(PlaylistNotFoundException.class,
+                () -> ownedService.addTrack(22L, TRACK_ID));
+        assertThrows(PlaylistNotFoundException.class,
+                () -> ownedService.removeTrack(22L, 0));
+        assertThrows(PlaylistNotFoundException.class,
+                () -> ownedService.deletePlaylist(22L));
+        verify(trackRepository, org.mockito.Mockito.never()).findById(org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test

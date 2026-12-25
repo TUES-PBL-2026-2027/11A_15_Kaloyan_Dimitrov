@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(bg.tues.music.web.TrackAudioController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class TrackAudioControllerTest {
     @TempDir
     private Path tempDirectory;
