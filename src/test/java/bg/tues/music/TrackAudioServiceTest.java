@@ -1,7 +1,9 @@
 package bg.tues.music;
 
+import bg.tues.music.config.DemoMediaGenerator;
 import bg.tues.music.model.Song;
 import bg.tues.music.service.LibraryService;
+import bg.tues.music.service.MediaLibrary;
 import bg.tues.music.service.TrackAudioNotFoundException;
 import bg.tues.music.service.TrackAudioService;
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 import java.nio.file.Files;
@@ -28,11 +32,15 @@ class TrackAudioServiceTest {
     private Path mediaDirectory;
 
     @Test
-    void resolvesBundledDemoAudioByDefault() throws Exception {
+    void resolvesGeneratedDemoAudioFromMediaDirectory() throws Exception {
         when(libraryService.getById(1L))
                 .thenReturn(new Song("Demo", "Creator", 30, "songs/sample-01.wav"));
+        DemoMediaGenerator generator = new DemoMediaGenerator(
+                new MediaLibrary(mediaDirectory.toString()),
+                new ClassPathResource("sample-tracks.csv"));
+        generator.run(new DefaultApplicationArguments(new String[0]));
 
-        Resource audio = new TrackAudioService(libraryService, "").getAudio(1L);
+        Resource audio = new TrackAudioService(libraryService, mediaDirectory.toString()).getAudio(1L);
 
         assertTrue(audio.exists());
         assertTrue(audio.contentLength() > 44);

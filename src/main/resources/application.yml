@@ -13,4 +13,4 @@ spring:
     enabled: true
 
 tuestune:
-  media-directory: ${MEDIA_DIR:}
+  media-directory: ${MEDIA_DIR:media}

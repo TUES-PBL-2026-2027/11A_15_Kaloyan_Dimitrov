@@ -6,7 +6,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
@@ -28,14 +27,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 @Component
-@Profile("demo")
 public class DemoMediaGenerator implements ApplicationRunner {
     private static final Logger LOGGER = LoggerFactory.getLogger(DemoMediaGenerator.class);
 
     private static final int AUDIO_PATH_COLUMN = 4;
     private static final int COLUMN_COUNT = 5;
-    private static final int SAMPLE_RATE = 8_000;
-    private static final int SAMPLE_DURATION_SECONDS = 1;
+    private static final int SAMPLE_RATE = 11_025;
+    private static final int SAMPLE_DURATION_SECONDS = 30;
     private static final int BITS_PER_SAMPLE = Short.SIZE;
     private static final int CHANNEL_COUNT = 1;
     private static final int BYTES_PER_SAMPLE = BITS_PER_SAMPLE / Byte.SIZE;
