@@ -23,6 +23,10 @@ public class HistoryEntry {
     @JoinColumn(name = "track_id", nullable = false)
     private Track track;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     @Column(name = "played_at", nullable = false)
     private Instant playedAt;
 
@@ -40,6 +44,25 @@ public class HistoryEntry {
         this.playedAt = playedAt;
     }
 
+    public HistoryEntry(User user, Track track, Instant playedAt) {
+        if (user == null) {
+            throw new IllegalArgumentException("User must not be null");
+        }
+        if (track == null) {
+            throw new IllegalArgumentException("Track must not be null");
+        }
+        if (playedAt == null) {
+            throw new IllegalArgumentException("Played time must not be null");
+        }
+        this.user = user;
+        this.track = track;
+        this.playedAt = playedAt;
+    }
+
+    public HistoryEntry(Track track, Instant playedAt, User user) {
+        this(user, track, playedAt);
+    }
+
     public Long getId() {
         return id;
     }
@@ -50,5 +73,9 @@ public class HistoryEntry {
 
     public Instant getPlayedAt() {
         return playedAt;
+    }
+
+    public User getUser() {
+        return user;
     }
 }

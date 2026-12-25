@@ -2,8 +2,11 @@ package bg.tues.music.service;
 
 import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Track;
+import bg.tues.music.model.User;
 import bg.tues.music.repository.PlaylistRepository;
 import bg.tues.music.repository.TrackRepository;
+import bg.tues.music.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,10 +15,22 @@ import java.util.List;
 public class PlaylistService {
     private final PlaylistRepository playlistRepository;
     private final TrackRepository trackRepository;
+    private final UserRepository userRepository;
 
     public PlaylistService(PlaylistRepository playlistRepository, TrackRepository trackRepository) {
         this.playlistRepository = playlistRepository;
         this.trackRepository = trackRepository;
+        this.userRepository = null;
+    }
+
+    @Autowired
+    public PlaylistService(
+            PlaylistRepository playlistRepository,
+            TrackRepository trackRepository,
+            UserRepository userRepository) {
+        this.playlistRepository = playlistRepository;
+        this.trackRepository = trackRepository;
+        this.userRepository = userRepository;
     }
 
     public Playlist createPlaylist(String name) {
@@ -24,11 +39,17 @@ public class PlaylistService {
         }
 
         String normalizedName = name.trim();
-        if (playlistRepository.existsByName(normalizedName)) {
+        User user = demoUser();
+        if (user != null && playlistRepository.existsByUserAndName(user, normalizedName)) {
+            throw new InvalidInputException("Playlist name already exists: " + normalizedName);
+        }
+        if (user == null && playlistRepository.existsByName(normalizedName)) {
             throw new InvalidInputException("Playlist name already exists: " + normalizedName);
         }
 
-        return playlistRepository.save(new Playlist(normalizedName));
+        return playlistRepository.save(user == null
+                ? new Playlist(normalizedName)
+                : new Playlist(user, normalizedName));
     }
 
     public Playlist getPlaylist(long id) {
@@ -37,7 +58,10 @@ public class PlaylistService {
     }
 
     public List<Playlist> listPlaylists() {
-        return playlistRepository.findAll();
+        User user = demoUser();
+        return user == null
+                ? playlistRepository.findAll()
+                : playlistRepository.findAllByUser(user);
     }
 
     public void deletePlaylist(long id) {
@@ -62,5 +86,11 @@ public class PlaylistService {
         }
         playlist.removeTrackAt(position);
         return playlistRepository.save(playlist);
+    }
+
+    private User demoUser() {
+        return userRepository == null
+                ? null
+                : userRepository.findByUsername("demo").orElse(null);
     }
 }

@@ -4,6 +4,7 @@ import bg.tues.music.model.HistoryEntry;
 import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Podcast;
 import bg.tues.music.model.Song;
+import bg.tues.music.model.User;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -12,6 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TrackValidationTest {
+    @Test
+    void userRejectsBlankFieldsButDoesNotExposePasswordHash() {
+        IllegalArgumentException blankUsername = assertThrows(
+                IllegalArgumentException.class,
+                () -> new User(" ", "hash"));
+        assertEquals("Username must not be blank", blankUsername.getMessage());
+
+        IllegalArgumentException blankHash = assertThrows(
+                IllegalArgumentException.class,
+                () -> new User("listener", "\t"));
+        assertEquals("Password hash must not be blank", blankHash.getMessage());
+
+        User user = new User("listener", "secret-hash");
+        assertEquals("listener", user.getUsername());
+    }
     @Test
     void songRejectsBlankFieldsAndNonPositiveDuration() {
         assertInvalidSong(" ", "Creator", 30, "song.mp3", "Title must not be blank");

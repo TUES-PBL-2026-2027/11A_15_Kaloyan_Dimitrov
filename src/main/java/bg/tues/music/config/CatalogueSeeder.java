@@ -3,10 +3,13 @@ package bg.tues.music.config;
 import bg.tues.music.model.Podcast;
 import bg.tues.music.model.Song;
 import bg.tues.music.model.Track;
+import bg.tues.music.model.User;
 import bg.tues.music.repository.TrackRepository;
+import bg.tues.music.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.Resource;
@@ -33,17 +36,30 @@ public class CatalogueSeeder implements ApplicationRunner {
     private static final String HEADER = "type,title,creator,duration_seconds,audio_path";
 
     private final TrackRepository trackRepository;
+    private final UserRepository userRepository;
     private final Resource sampleTracks;
 
+    @Autowired
     public CatalogueSeeder(
             TrackRepository trackRepository,
             @Value("classpath:sample-tracks.csv") Resource sampleTracks) {
         this.trackRepository = trackRepository;
+        this.userRepository = null;
+        this.sampleTracks = sampleTracks;
+    }
+
+    public CatalogueSeeder(
+            TrackRepository trackRepository,
+            UserRepository userRepository,
+            @Value("classpath:sample-tracks.csv") Resource sampleTracks) {
+        this.trackRepository = trackRepository;
+        this.userRepository = userRepository;
         this.sampleTracks = sampleTracks;
     }
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
+        ensureDemoUser();
         if (trackRepository.count() > 0) {
             return;
         }
@@ -51,6 +67,12 @@ public class CatalogueSeeder implements ApplicationRunner {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(sampleTracks.getInputStream(), StandardCharsets.UTF_8))) {
             seedFromCsv(reader);
+        }
+    }
+
+    private void ensureDemoUser() {
+        if (userRepository != null && userRepository.findByUsername("demo").isEmpty()) {
+                userRepository.save(new User("demo", "development-only-password-hash"));
         }
     }
 

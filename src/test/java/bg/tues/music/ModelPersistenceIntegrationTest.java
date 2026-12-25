@@ -5,6 +5,7 @@ import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Podcast;
 import bg.tues.music.model.Song;
 import bg.tues.music.model.Track;
+import bg.tues.music.model.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
@@ -43,18 +44,21 @@ class ModelPersistenceIntegrationTest {
 
     @Test
     void persistsAndReadsSongPlaylistAndHistory() {
+        User user = new User("listener", "password-hash");
+        entityManager.persist(user);
+
         Song song = new Song("First Track", "Artist", 180, "first.mp3");
         Podcast podcast = new Podcast("Second Track", "Host", 240, "second.mp3");
         entityManager.persist(song);
         entityManager.persist(podcast);
 
-        Playlist playlist = new Playlist("Favorites");
+        Playlist playlist = new Playlist(user, "Favorites");
         playlist.addTrack(song);
         playlist.addTrack(podcast);
         entityManager.persist(playlist);
 
         Instant playedAt = Instant.parse("2026-01-01T12:00:00Z");
-        HistoryEntry historyEntry = new HistoryEntry(song, playedAt);
+        HistoryEntry historyEntry = new HistoryEntry(user, song, playedAt);
         entityManager.persist(historyEntry);
         entityManager.flush();
 
@@ -67,6 +71,7 @@ class ModelPersistenceIntegrationTest {
 
         Playlist loadedPlaylist = entityManager.find(Playlist.class, playlistId);
         assertEquals("Favorites", loadedPlaylist.getName());
+        assertEquals("listener", loadedPlaylist.getUser().getUsername());
         List<Track> loadedTracks = loadedPlaylist.getTracks();
         assertEquals(2, loadedTracks.size());
         assertInstanceOf(Song.class, loadedTracks.get(0));
@@ -78,5 +83,6 @@ class ModelPersistenceIntegrationTest {
         assertEquals(playedAt, loadedHistory.getPlayedAt());
         assertEquals(songId, loadedHistory.getTrack().getId());
         assertEquals("First Track", loadedHistory.getTrack().getTitle());
+        assertEquals("listener", loadedHistory.getUser().getUsername());
     }
 }
