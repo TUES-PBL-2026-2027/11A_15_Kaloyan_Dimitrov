@@ -1,5 +1,14 @@
 name: CI
 
+# Cancel in-progress runs for this workflow and branch when a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Allow workflows to read repository contents and nothing else.
+permissions:
+  contents: read
+
 on:
   push:
     branches:
@@ -14,6 +23,16 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
+      # Reject tracked build output, environment files, and audio binaries.
+      - name: Check tracked files
+        run: |
+          bad_files="$(git ls-files | grep -Ei '(^|/)target/|(^|/)\.env([^/]*)(/|$)|\.(wav|mp3|ogg)$' || true)"
+          if [ -n "$bad_files" ]; then
+            echo "::error::Forbidden tracked files found:"
+            printf '%s\n' "$bad_files"
+            exit 1
+          fi
+
       # Install Temurin Java 21 and enable Maven dependency caching.
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -26,6 +45,56 @@ jobs:
       - name: Make Maven wrapper executable
         run: chmod +x mvnw
 
-      # Verify the project and run its tests.
+      # Remove stale outputs before running tests, coverage checks, and packaging.
       - name: Verify with Maven
-        run: ./mvnw -B verify
+        run: ./mvnw -B clean verify
+
+      # Regenerate coverage from any test data even if Maven verification failed.
+      - name: Generate JaCoCo report
+        if: always()
+        run: ./mvnw -B -DskipTests jacoco:report
+
+      # Print package line coverage in the job log and workflow summary.
+      - name: Print coverage report
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("target/site/jacoco/jacoco.xml")
+          if not report.exists():
+              print("JaCoCo XML report was not generated.")
+              sys.exit(0)
+
+          lines = ["| Package | Line coverage |", "| --- | ---: |"]
+          for package in ET.parse(report).getroot().findall(".//package"):
+              counter = package.find("counter[@type='LINE']")
+              if counter is None:
+                  continue
+              missed = int(counter.attrib["missed"])
+              covered = int(counter.attrib["covered"])
+              total = missed + covered
+              percentage = covered / total * 100 if total else 100
+              name = package.attrib["name"].replace("/", ".")
+              line = f"{name}: {covered}/{total} lines ({percentage:.1f}%)"
+              print(line)
+              lines.append(f"| `{name}` | {covered}/{total} ({percentage:.1f}%) |")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## JaCoCo line coverage\n\n")
+              summary.write("\n".join(lines) + "\n")
+          PY
+
+      # Preserve test XML and JaCoCo HTML/XML reports on both success and failure.
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+          if-no-files-found: warn
