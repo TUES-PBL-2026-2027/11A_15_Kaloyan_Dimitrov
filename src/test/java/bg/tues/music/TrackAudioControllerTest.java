@@ -7,9 +7,8 @@ import bg.tues.music.service.TrackNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -41,10 +40,11 @@ class TrackAudioControllerTest {
     private TrackAudioService trackAudioService;
 
     @Test
-    void servesBundledAudioWithByteRangesForSeeking() throws Exception {
-        ClassPathResource audio = new ClassPathResource("media/songs/sample-01.wav");
-        byte[] audioBytes = audio.getInputStream().readAllBytes();
-        when(trackAudioService.getAudio(1L)).thenReturn(audio);
+    void servesAudioWithByteRangesForSeeking() throws Exception {
+        byte[] audioBytes = new byte[64];
+        Path audioFile = tempDirectory.resolve("sample.wav");
+        Files.write(audioFile, audioBytes);
+        when(trackAudioService.getAudio(1L)).thenReturn(new FileSystemResource(audioFile));
 
         mockMvc.perform(get("/api/tracks/1/audio"))
                 .andExpect(status().isOk())

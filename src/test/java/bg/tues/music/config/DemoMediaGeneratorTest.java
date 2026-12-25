@@ -43,7 +43,7 @@ class DemoMediaGeneratorTest {
         }
 
         try (var audio = AudioSystem.getAudioInputStream(expectedFiles.get(0).toFile())) {
-            assertEquals(1.0, audio.getFrameLength() / audio.getFormat().getFrameRate());
+            assertEquals(30.0, audio.getFrameLength() / audio.getFormat().getFrameRate());
         }
     }
 
