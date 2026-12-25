@@ -20,8 +20,8 @@ function updatePlaybackButton() {
   const isPlaying = !audio.paused;
   togglePlaybackButton.setAttribute("aria-label", isPlaying ? "Pause playback" : "Play playback");
   togglePlaybackButton.setAttribute("aria-pressed", String(isPlaying));
-  playIcon.hidden = isPlaying;
-  pauseIcon.hidden = !isPlaying;
+  playIcon.toggleAttribute("hidden", isPlaying);
+  pauseIcon.toggleAttribute("hidden", !isPlaying);
 }
 
 function formatTime(seconds) {
@@ -91,7 +91,7 @@ function updatePlayer(state, shouldPlay = false, position = null) {
 
 export async function playTrack(trackId) {
   const state = await post(`/api/player/play-track/${trackId}`);
-  updatePlayer(state, true, 0);
+  updatePlayer(state, true);
 }
 
 export async function playPlaylist(playlistId) {

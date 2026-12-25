@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
@@ -25,6 +26,10 @@ public class Playlist {
     @Column(name = "name", nullable = false)
     private String name;
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     @ManyToMany
     @JoinTable(
             name = "playlist_tracks",
@@ -38,6 +43,18 @@ public class Playlist {
 
     public Playlist(String name) {
         this.name = requireName(name);
+    }
+
+    public Playlist(User user, String name) {
+        if (user == null) {
+            throw new IllegalArgumentException("User must not be null");
+        }
+        this.user = user;
+        this.name = requireName(name);
+    }
+
+    public Playlist(String name, User user) {
+        this(user, name);
     }
 
     private static String requireName(String value) {
@@ -71,6 +88,10 @@ public class Playlist {
 
     public String getName() {
         return name;
+    }
+
+    public User getUser() {
+        return user;
     }
 
     public List<Track> getTracks() {

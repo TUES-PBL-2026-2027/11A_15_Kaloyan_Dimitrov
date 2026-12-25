@@ -37,7 +37,7 @@ public class PlayerController {
 
     @PostMapping("/play-track/{trackId}")
     public PlayerStateResponse playTrack(@PathVariable long trackId) {
-        player.play(libraryService.getById(trackId));
+        player.playQueue(libraryService.listAll(), libraryService.getById(trackId));
         return PlayerStateResponse.from(player);
     }
 
