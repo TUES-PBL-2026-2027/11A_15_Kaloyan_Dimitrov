@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#282741">
+  <title>Create account — TuesTune</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/auth.js"></script>
+</head>
+<body class="auth-page">
+  <main class="auth-card" aria-labelledby="register-title">
+    <a class="brand auth-brand" href="/" aria-label="TuesTune home">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span>TuesTune</span>
+    </a>
+    <p class="eyebrow">JOIN TUESTUNE</p>
+    <h1 id="register-title">Create account</h1>
+    <div id="auth-message" class="message-bar auth-message" role="alert" hidden></div>
+    <form id="register-form" class="auth-form">
+      <div class="field">
+        <label for="register-username">Username</label>
+        <input id="register-username" name="username" autocomplete="username"
+               minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+" required>
+      </div>
+      <div class="field">
+        <label for="register-password">Password</label>
+        <input id="register-password" name="password" type="password"
+               autocomplete="new-password" minlength="8" required>
+      </div>
+      <button class="button button-primary" type="submit">Create account</button>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="/login.html">Log in</a></p>
+  </main>
+</body>
+</html>

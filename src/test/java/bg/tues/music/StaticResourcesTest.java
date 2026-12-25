@@ -36,6 +36,18 @@ class StaticResourcesTest {
                 .andExpect(content().string(containsString("/js/library.js")))
                 .andExpect(content().string(containsString("/css/styles.css")));
 
+        mockMvc.perform(get("/login.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Log in")));
+
+        mockMvc.perform(get("/register.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Create account")));
+
+        mockMvc.perform(get("/js/auth.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/api/auth/login")));
+
         mockMvc.perform(get("/js/library.js"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("loadLibrary")));

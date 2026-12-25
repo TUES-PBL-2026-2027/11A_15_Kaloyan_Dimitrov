@@ -114,6 +114,38 @@ class PlaylistControllerTest {
     }
 
     @Test
+    void userACannotReadUserBPlaylist() throws Exception {
+        when(playlistService.getPlaylist(22L))
+                .thenThrow(new PlaylistNotFoundException(22L));
+
+        mockMvc.perform(get("/api/playlists/{id}", 22L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Playlist with id 22 was not found"));
+    }
+
+    @Test
+    void userACannotChangeUserBPlaylist() throws Exception {
+        doThrow(new PlaylistNotFoundException(22L))
+                .when(playlistService).addTrack(22L, TRACK_ID);
+
+        mockMvc.perform(post("/api/playlists/{id}/tracks", 22L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"trackId\":21}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Playlist with id 22 was not found"));
+    }
+
+    @Test
+    void userACannotDeleteUserBPlaylist() throws Exception {
+        doThrow(new PlaylistNotFoundException(22L))
+                .when(playlistService).deletePlaylist(22L);
+
+        mockMvc.perform(delete("/api/playlists/{id}", 22L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Playlist with id 22 was not found"));
+    }
+
+    @Test
     void deletePlaylistReturnsNoContent() throws Exception {
         mockMvc.perform(delete("/api/playlists/{id}", PLAYLIST_ID))
                 .andExpect(status().isNoContent())

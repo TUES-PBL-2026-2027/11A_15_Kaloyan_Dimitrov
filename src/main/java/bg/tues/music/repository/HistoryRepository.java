@@ -11,4 +11,6 @@ public interface HistoryRepository extends JpaRepository<HistoryEntry, Long> {
     @EntityGraph(attributePaths = "track")
     List<HistoryEntry> findAllByOrderByPlayedAtDesc();
     List<HistoryEntry> findAllByUserOrderByPlayedAtDesc(User user);
+    @EntityGraph(attributePaths = "track")
+    List<HistoryEntry> findAllByUserIdOrderByPlayedAtDesc(long userId);
 }

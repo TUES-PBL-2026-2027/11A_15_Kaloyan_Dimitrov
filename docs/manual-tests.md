@@ -6,7 +6,20 @@
 - To use real audio files instead, set `MEDIA_DIR` to a directory containing files at the relative paths in `sample-tracks.csv`.
 - Open `http://localhost:8080/` in one browser tab. Keep the same tab for playback and history checks.
 
-## 1. Library and search
+## 1. Account sign-up and login
+
+- [ ] Open `http://localhost:8080/register.html`.
+  - **Expected:** The create-account form appears with username and password fields.
+- [ ] Enter a valid username and a password with at least 8 characters, then submit.
+  - **Expected:** The account is created, the browser logs in automatically, and the home page shows the signed-in username in the header.
+- [ ] Log out using the header button.
+  - **Expected:** The browser opens the login page and the signed-in username is no longer shown.
+- [ ] Enter the registered username with a wrong password, then submit.
+  - **Expected:** The generic `Invalid username or password` message appears and the browser stays on the login page.
+- [ ] Enter the correct password, then submit.
+  - **Expected:** The browser returns to the home page and the header shows the username.
+
+## 2. Library and search
 
 - [ ] Open the Library view.
   - **Expected:** Tracks appear with title, creator, duration in `minutes:seconds`, and a Play button.
@@ -17,7 +30,7 @@
 - [ ] Press Play on a track.
   - **Expected:** The player bar shows the track returned by the player endpoint and starts its audio.
 
-## 2. Playlists
+## 3. Playlists
 
 - [ ] Create a playlist named `Manual test mix`.
   - **Expected:** The new playlist appears with zero tracks.
@@ -30,7 +43,7 @@
 - [ ] Delete the playlist.
   - **Expected:** It disappears from the list.
 
-## 3. Playback with all three orders
+## 4. Playback with all three orders
 
 Create a playlist with at least two tracks and start it before testing each order.
 
@@ -45,14 +58,14 @@ Create a playlist with at least two tracks and start it before testing each orde
 - [ ] Change the order selector.
   - **Expected:** The selection is sent to `PUT /api/player/order` and reflects the server response.
 
-## 4. History
+## 5. History
 
 - [ ] Start several tracks, then open History.
   - **Expected:** Each play appears with the track title, creator, and play time; newest entries appear first.
 - [ ] Compare an entry's time with the same instant in the browser's local time zone.
   - **Expected:** The displayed time is localized to the user's browser time zone.
 
-## 5. Input checks
+## 6. Input checks
 
 - [ ] Create a playlist with only spaces in its name.
   - **Expected:** The server's `Playlist name must not be blank` message appears in the dismissible message bar.
@@ -73,3 +86,12 @@ Create a playlist with at least two tracks and start it before testing each orde
   ```
 
   - **Expected:** The server's `Track with id 999999 was not found` message appears in the message bar.
+
+## 7. Two-user isolation
+
+- [ ] Sign out, create User A, then create a playlist and play at least one track.
+  - **Expected:** User A's playlist appears in Playlists and A's play appears in History.
+- [ ] Sign out, create User B, then open Playlists and History.
+  - **Expected:** User B cannot see User A's playlist or history entries; each view contains only User B's data.
+- [ ] In another tab, keep User A signed in and try to open or change User B's playlist ID.
+  - **Expected:** The request returns 404 rather than 403, and neither user can read, change, or delete another user's playlist.

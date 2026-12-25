@@ -2,7 +2,6 @@ package bg.tues.music.service;
 
 import bg.tues.music.model.HistoryEntry;
 import bg.tues.music.model.Track;
-import bg.tues.music.model.User;
 import bg.tues.music.repository.HistoryRepository;
 import bg.tues.music.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,57 +16,46 @@ public class HistoryService implements PlaybackListener {
     private final HistoryRepository historyRepository;
     private final Clock clock;
     private final UserRepository userRepository;
-    private final AuthenticationService authenticationService;
+    private final CurrentUser currentUser;
 
     public HistoryService(HistoryRepository historyRepository, Clock clock) {
         this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
         this.clock = Objects.requireNonNull(clock, "Clock must not be null");
         this.userRepository = null;
-        this.authenticationService = null;
-    }
-
-    public HistoryService(
-            HistoryRepository historyRepository,
-            Clock clock,
-            UserRepository userRepository) {
-        this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
-        this.clock = Objects.requireNonNull(clock, "Clock must not be null");
-        this.userRepository = userRepository;
-        this.authenticationService = null;
+        this.currentUser = () -> 0L;
     }
 
     @Autowired
     public HistoryService(
             HistoryRepository historyRepository,
             Clock clock,
-            AuthenticationService authenticationService) {
+            UserRepository userRepository,
+            CurrentUser currentUser) {
         this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
         this.clock = Objects.requireNonNull(clock, "Clock must not be null");
-        this.userRepository = null;
-        this.authenticationService = authenticationService;
+        this.userRepository = userRepository;
+        this.currentUser = currentUser;
     }
 
     @Override
     public void onTrackStarted(Track track) {
-        User user = currentUser();
-        historyRepository.save(user == null
+        long userId = currentUserId();
+        historyRepository.save(userId == 0L
                 ? new HistoryEntry(track, clock.instant())
-                : new HistoryEntry(user, track, clock.instant()));
+                : new HistoryEntry(
+                        userRepository.findById(userId).orElseThrow(),
+                        track,
+                        clock.instant()));
     }
 
     public List<HistoryEntry> listHistory() {
-        User user = currentUser();
-        return user == null
+        long userId = currentUserId();
+        return userId == 0L
                 ? historyRepository.findAllByOrderByPlayedAtDesc()
-                : historyRepository.findAllByUserOrderByPlayedAtDesc(user);
+                : historyRepository.findAllByUserIdOrderByPlayedAtDesc(userId);
     }
 
-    private User currentUser() {
-        if (authenticationService != null) {
-            return authenticationService.getCurrentUser();
-        }
-        return userRepository == null
-                ? null
-                : userRepository.findByUsername("demo").orElse(null);
+    private long currentUserId() {
+        return currentUser == null ? 0L : currentUser.getId();
     }
 }
