@@ -20,7 +20,7 @@
     <properties>
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
-        <jacoco.version>0.8.14</jacoco.version>
+        <jacoco.version>0.8.16</jacoco.version>
         <service.line.coverage.minimum>0.80</service.line.coverage.minimum>
     </properties>
 
