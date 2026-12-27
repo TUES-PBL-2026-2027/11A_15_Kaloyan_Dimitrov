@@ -1,0 +1,9 @@
+# Holds non-secret database connection and media-directory settings shared by the app and PostgreSQL.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tuestune-config
+data:
+  POSTGRES_DB: tuestune
+  DB_URL: jdbc:postgresql://postgres:5432/tuestune
+  MEDIA_DIR: /media
