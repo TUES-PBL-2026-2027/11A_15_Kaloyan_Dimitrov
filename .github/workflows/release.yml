@@ -5,13 +5,16 @@ on:
     tags:
       - 'v*'
 
-# Write access is needed to create the GitHub Release and upload its JAR asset.
+# Default to read-only repository access; the release job grants its required write scopes.
 permissions:
-  contents: write
+  contents: read # Allow checkout and release steps to read repository files.
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Create the GitHub Release and attach its JAR asset.
+      packages: write # Publish the Docker image to GitHub Container Registry.
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -34,3 +37,19 @@ jobs:
             target/tuestune-1.0-SNAPSHOT.jar \
             --title "$GITHUB_REF_NAME" \
             --generate-notes
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io \
+            --username "$GITHUB_ACTOR" \
+            --password-stdin
+
+      - name: Build and push Docker image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx build --push \
+            --tag "$image:$GITHUB_REF_NAME" \
+            --tag "$image:latest" \
+            .
