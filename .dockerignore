@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+.vscode
+target
+media
+.env
+.env.*
+**/*.wav
+**/*.mp3
+**/*.ogg

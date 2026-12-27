@@ -6,13 +6,27 @@ TuesTune is a Java 21 web application for streaming and managing a personal musi
 It provides a REST API for songs, podcasts, playlists, and playback.  
 The application uses Spring Boot, PostgreSQL, and Flyway for persistence and schema migrations.
 
+## Run with Docker
+
+Requires Docker Compose. Create an untracked `.env` file in the repository root with `POSTGRES_DB`, `DB_USERNAME`, `DB_PASSWORD`, `DB_URL`, and `MEDIA_DIR`. Choose a strong local database password. Set `DB_URL` to the PostgreSQL JDBC URL for local development; Compose overrides it so the app connects to the `postgres` service. Then build and start the database and application:
+
+```powershell
+docker compose up --build -d
+docker compose logs -f app
+```
+
+Open [http://localhost:8080](http://localhost:8080). The generated preview audio is stored in the `media_data` named volume and survives container recreation. Stop the services with:
+
+```powershell
+docker compose down
+```
+
 ## Run locally
 
-Requires Docker Compose and Java 21. Copy `.env.example` to `.env`, then run:
+Requires Docker Compose and Java 21. Create the untracked `.env` file described above, then start only the database:
 
 ```shell
-Copy-Item .env.example .env
-docker compose up -d
+docker compose up -d postgres
 Get-Content .env | ForEach-Object {
   if ($_ -match '^([^#=]+)=(.*)$') {
     [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
