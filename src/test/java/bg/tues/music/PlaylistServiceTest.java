@@ -26,12 +26,15 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PlaylistServiceTest {
     private static final long PLAYLIST_ID = 11L;
     private static final long TRACK_ID = 21L;
+    private static final long USER_ID = 7L;
 
     @Mock
     private PlaylistRepository playlistRepository;
@@ -49,7 +52,10 @@ class PlaylistServiceTest {
 
     @BeforeEach
     void setUp() {
-        playlistService = new PlaylistService(playlistRepository, trackRepository);
+        playlistService = new PlaylistService(playlistRepository, trackRepository, userRepository, currentUser);
+        org.mockito.Mockito.lenient().when(currentUser.getId()).thenReturn(USER_ID);
+        org.mockito.Mockito.lenient().when(userRepository.findById(USER_ID))
+                .thenReturn(Optional.of(new User("user_a", "hash")));
     }
 
     @Test
@@ -90,14 +96,14 @@ class PlaylistServiceTest {
     @Test
     void createPlaylistTrimsNameAndSavesPlaylist() {
         Playlist saved = new Playlist("Favorites");
-        when(playlistRepository.existsByName("Favorites")).thenReturn(false);
+        when(playlistRepository.existsByUserIdAndName(USER_ID, "Favorites")).thenReturn(false);
         when(playlistRepository.save(org.mockito.ArgumentMatchers.any(Playlist.class))).thenReturn(saved);
 
         Playlist result = playlistService.createPlaylist("  Favorites  ");
 
         assertSame(saved, result);
         assertEquals("Favorites", result.getName());
-        verify(playlistRepository).existsByName("Favorites");
+        verify(playlistRepository).existsByUserIdAndName(USER_ID, "Favorites");
     }
 
     @Test
@@ -112,24 +118,24 @@ class PlaylistServiceTest {
 
     @Test
     void createPlaylistRejectsDuplicateName() {
-        when(playlistRepository.existsByName("Favorites")).thenReturn(true);
+        when(playlistRepository.existsByUserIdAndName(USER_ID, "Favorites")).thenReturn(true);
 
         InvalidInputException exception = assertThrows(
                 InvalidInputException.class,
                 () -> playlistService.createPlaylist(" Favorites "));
 
         assertEquals("Playlist name already exists: Favorites", exception.getMessage());
-        verify(playlistRepository).existsByName("Favorites");
+        verify(playlistRepository).existsByUserIdAndName(USER_ID, "Favorites");
     }
 
     @Test
     void getPlaylistReturnsPlaylistAndReportsUnknownId() {
         Playlist playlist = new Playlist("Favorites");
-        when(playlistRepository.findById(PLAYLIST_ID)).thenReturn(Optional.of(playlist));
+        when(playlistRepository.findByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.of(playlist));
 
         assertSame(playlist, playlistService.getPlaylist(PLAYLIST_ID));
 
-        when(playlistRepository.findById(99L)).thenReturn(Optional.empty());
+        when(playlistRepository.findByIdAndUserId(99L, USER_ID)).thenReturn(Optional.empty());
         PlaylistNotFoundException exception = assertThrows(
                 PlaylistNotFoundException.class,
                 () -> playlistService.getPlaylist(99L));
@@ -139,43 +145,60 @@ class PlaylistServiceTest {
     @Test
     void listPlaylistsReturnsRepositoryResults() {
         List<Playlist> playlists = List.of(new Playlist("Favorites"));
-        when(playlistRepository.findAll()).thenReturn(playlists);
+        when(playlistRepository.findAllByUserId(USER_ID)).thenReturn(playlists);
 
         assertSame(playlists, playlistService.listPlaylists());
     }
 
     @Test
     void deletePlaylistDeletesExistingAndRejectsUnknownPlaylist() {
-        when(playlistRepository.existsById(PLAYLIST_ID)).thenReturn(true);
+        when(playlistRepository.existsByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(true);
         playlistService.deletePlaylist(PLAYLIST_ID);
         verify(playlistRepository).deleteById(PLAYLIST_ID);
 
-        when(playlistRepository.existsById(99L)).thenReturn(false);
+        when(playlistRepository.existsByIdAndUserId(99L, USER_ID)).thenReturn(false);
         assertThrows(PlaylistNotFoundException.class, () -> playlistService.deletePlaylist(99L));
     }
 
     @Test
-    void addTrackAllowsTheSameTrackTwice() {
+    void addTrackRejectsTrackAlreadyInPlaylist() {
         Playlist playlist = new Playlist("Favorites");
+        Track existing = mock(Track.class);
+        when(existing.getId()).thenReturn(TRACK_ID);
+        playlist.addTrack(existing);
+        when(playlistRepository.findLockedByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.of(playlist));
+
+        InvalidInputException error = assertThrows(
+                InvalidInputException.class, () -> playlistService.addTrack(PLAYLIST_ID, TRACK_ID));
+
+        assertEquals("This track is already in the playlist", error.getMessage());
+        assertEquals(List.of(existing), playlist.getTracks());
+        verify(playlistRepository, never()).save(playlist);
+        verifyNoInteractions(trackRepository);
+    }
+
+    @Test
+    void addTrackAllowsAnotherTrack() {
+        Playlist playlist = new Playlist("Favorites");
+        Track existing = mock(Track.class);
+        when(existing.getId()).thenReturn(TRACK_ID + 1);
+        playlist.addTrack(existing);
         Track track = new Song("Song", "Artist", 120, "song.wav");
-        when(playlistRepository.findById(PLAYLIST_ID)).thenReturn(Optional.of(playlist));
+        when(playlistRepository.findLockedByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.of(playlist));
         when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.of(track));
         when(playlistRepository.save(playlist)).thenReturn(playlist);
 
-        playlistService.addTrack(PLAYLIST_ID, TRACK_ID);
-        playlistService.addTrack(PLAYLIST_ID, TRACK_ID);
-
-        assertEquals(List.of(track, track), playlist.getTracks());
-        verify(playlistRepository, org.mockito.Mockito.times(2)).save(playlist);
+        assertSame(playlist, playlistService.addTrack(PLAYLIST_ID, TRACK_ID));
+        assertEquals(List.of(existing, track), playlist.getTracks());
     }
 
     @Test
     void addTrackRejectsUnknownPlaylistAndTrack() {
-        when(playlistRepository.findById(PLAYLIST_ID)).thenReturn(Optional.empty());
+        when(playlistRepository.findLockedByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.empty());
         assertThrows(PlaylistNotFoundException.class, () -> playlistService.addTrack(PLAYLIST_ID, TRACK_ID));
 
         Playlist playlist = new Playlist("Favorites");
-        when(playlistRepository.findById(PLAYLIST_ID)).thenReturn(Optional.of(playlist));
+        when(playlistRepository.findLockedByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.of(playlist));
         when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.empty());
         TrackNotFoundException exception = assertThrows(
                 TrackNotFoundException.class,
@@ -187,7 +210,7 @@ class PlaylistServiceTest {
     void removeTrackRejectsNegativeAndPastEndPositions() {
         Playlist playlist = new Playlist("Favorites");
         playlist.addTrack(new Song("Song", "Artist", 120, "song.wav"));
-        when(playlistRepository.findById(PLAYLIST_ID)).thenReturn(Optional.of(playlist));
+        when(playlistRepository.findByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.of(playlist));
 
         assertThrows(InvalidInputException.class, () -> playlistService.removeTrack(PLAYLIST_ID, -1));
         assertThrows(InvalidInputException.class, () -> playlistService.removeTrack(PLAYLIST_ID, 1));
@@ -202,7 +225,7 @@ class PlaylistServiceTest {
         playlist.addTrack(first);
         playlist.addTrack(middle);
         playlist.addTrack(last);
-        when(playlistRepository.findById(PLAYLIST_ID)).thenReturn(Optional.of(playlist));
+        when(playlistRepository.findByIdAndUserId(PLAYLIST_ID, USER_ID)).thenReturn(Optional.of(playlist));
         when(playlistRepository.save(playlist)).thenReturn(playlist);
 
         Playlist result = playlistService.removeTrack(PLAYLIST_ID, 1);

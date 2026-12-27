@@ -53,10 +53,6 @@ public class Playlist {
         this.name = requireName(name);
     }
 
-    public Playlist(String name, User user) {
-        this(user, name);
-    }
-
     private static String requireName(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Playlist name must not be blank");
@@ -69,13 +65,6 @@ public class Playlist {
             throw new IllegalArgumentException("Track must not be null");
         }
         tracks.add(track);
-    }
-
-    public boolean removeTrack(Track track) {
-        if (track == null) {
-            throw new IllegalArgumentException("Track must not be null");
-        }
-        return tracks.remove(track);
     }
 
     public Track removeTrackAt(int position) {

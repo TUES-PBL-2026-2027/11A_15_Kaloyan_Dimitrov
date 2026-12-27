@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 
 public class Player {
     private static final int NO_POSITION = -1;
@@ -31,8 +32,8 @@ public class Player {
         List<Track> checkedQueue = List.copyOf(
                 Objects.requireNonNull(tracks, "Queue must not be null"));
         Track checkedTrack = Objects.requireNonNull(selectedTrack, "Selected track must not be null");
-        int selectedPosition = -1;
-        for (int position = 0; position < checkedQueue.size(); position++) {
+        int selectedPosition = NO_POSITION;
+        for (int position = FIRST_POSITION; position < checkedQueue.size(); position++) {
             Track queuedTrack = checkedQueue.get(position);
             if (queuedTrack == checkedTrack
                     || (queuedTrack.getId() != null && queuedTrack.getId().equals(checkedTrack.getId()))) {
@@ -40,7 +41,7 @@ public class Player {
                 break;
             }
         }
-        if (selectedPosition == -1) {
+        if (selectedPosition == NO_POSITION) {
             throw new IllegalArgumentException("Selected track must be in the queue");
         }
 
@@ -84,6 +85,15 @@ public class Player {
 
     public void setPlaybackOrder(PlaybackOrder playbackOrder) {
         this.playbackOrder = Objects.requireNonNull(playbackOrder, "Playback order must not be null");
+    }
+
+    public void setPlaybackOrderType(PlaybackOrderType type) {
+        Objects.requireNonNull(type, "Playback order type must not be null");
+        setPlaybackOrder(switch (type) {
+            case SEQUENTIAL -> new SequentialOrder();
+            case SHUFFLE -> new ShuffleOrder(new Random());
+            case REPEAT -> new RepeatOrder();
+        });
     }
 
     public void addListener(PlaybackListener listener) {

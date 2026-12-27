@@ -5,10 +5,11 @@ import bg.tues.music.model.Track;
 import bg.tues.music.repository.PlaylistRepository;
 import bg.tues.music.repository.TrackRepository;
 import bg.tues.music.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class PlaylistService {
@@ -17,25 +18,15 @@ public class PlaylistService {
     private final UserRepository userRepository;
     private final CurrentUser currentUser;
 
-    @Autowired
     public PlaylistService(
             PlaylistRepository playlistRepository,
             TrackRepository trackRepository,
             UserRepository userRepository,
             CurrentUser currentUser) {
-        this.playlistRepository = playlistRepository;
-        this.trackRepository = trackRepository;
-        this.userRepository = userRepository;
-        this.currentUser = currentUser;
-    }
-
-    public PlaylistService(
-            PlaylistRepository playlistRepository,
-            TrackRepository trackRepository) {
-        this.playlistRepository = playlistRepository;
-        this.trackRepository = trackRepository;
-        this.userRepository = null;
-        this.currentUser = () -> 0L;
+        this.playlistRepository = Objects.requireNonNull(playlistRepository, "Playlist repository must not be null");
+        this.trackRepository = Objects.requireNonNull(trackRepository, "Track repository must not be null");
+        this.userRepository = Objects.requireNonNull(userRepository, "User repository must not be null");
+        this.currentUser = Objects.requireNonNull(currentUser, "Current user must not be null");
     }
 
     public Playlist createPlaylist(String name) {
@@ -44,52 +35,39 @@ public class PlaylistService {
         }
 
         String normalizedName = name.trim();
-        long userId = currentUserId();
-        if (userId != 0L && playlistRepository.existsByUserIdAndName(userId, normalizedName)) {
-            throw new InvalidInputException("Playlist name already exists: " + normalizedName);
-        }
-        if (userId == 0L && playlistRepository.existsByName(normalizedName)) {
+        long userId = currentUser.getId();
+        if (playlistRepository.existsByUserIdAndName(userId, normalizedName)) {
             throw new InvalidInputException("Playlist name already exists: " + normalizedName);
         }
 
-        if (userId == 0L) {
-            return playlistRepository.save(new Playlist(normalizedName));
-        }
         return playlistRepository.save(new Playlist(
                 userRepository.findById(userId).orElseThrow(),
                 normalizedName));
     }
 
     public Playlist getPlaylist(long id) {
-        long userId = currentUserId();
-        if (userId == 0L) {
-            return playlistRepository.findById(id)
-                    .orElseThrow(() -> new PlaylistNotFoundException(id));
-        }
-        return playlistRepository.findByIdAndUserId(id, userId)
+        return playlistRepository.findByIdAndUserId(id, currentUser.getId())
                 .orElseThrow(() -> new PlaylistNotFoundException(id));
     }
 
     public List<Playlist> listPlaylists() {
-        long userId = currentUserId();
-        return userId == 0L
-                ? playlistRepository.findAll()
-                : playlistRepository.findAllByUserId(userId);
+        return playlistRepository.findAllByUserId(currentUser.getId());
     }
 
     public void deletePlaylist(long id) {
-        long userId = currentUserId();
-        boolean exists = userId == 0L
-                ? playlistRepository.existsById(id)
-                : playlistRepository.existsByIdAndUserId(id, userId);
-        if (!exists) {
+        if (!playlistRepository.existsByIdAndUserId(id, currentUser.getId())) {
             throw new PlaylistNotFoundException(id);
         }
         playlistRepository.deleteById(id);
     }
 
+    @Transactional
     public Playlist addTrack(long playlistId, long trackId) {
-        Playlist playlist = getPlaylist(playlistId);
+        Playlist playlist = playlistRepository.findLockedByIdAndUserId(playlistId, currentUser.getId())
+                .orElseThrow(() -> new PlaylistNotFoundException(playlistId));
+        if (playlist.getTracks().stream().anyMatch(existing -> Objects.equals(existing.getId(), trackId))) {
+            throw new InvalidInputException("This track is already in the playlist");
+        }
         Track track = trackRepository.findById(trackId)
                 .orElseThrow(() -> new TrackNotFoundException(trackId));
         playlist.addTrack(track);
@@ -105,7 +83,4 @@ public class PlaylistService {
         return playlistRepository.save(playlist);
     }
 
-    private long currentUserId() {
-        return currentUser == null ? 0L : currentUser.getId();
-    }
 }

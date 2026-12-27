@@ -1,14 +1,12 @@
 package bg.tues.music;
 
-import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Song;
 import bg.tues.music.model.Track;
 import bg.tues.music.service.EmptyPlaylistException;
-import bg.tues.music.service.LibraryService;
+import bg.tues.music.service.PlaybackService;
 import bg.tues.music.service.PlaybackOrderType;
 import bg.tues.music.service.Player;
 import bg.tues.music.service.PlaylistNotFoundException;
-import bg.tues.music.service.PlaylistService;
 import bg.tues.music.service.TrackNotFoundException;
 import bg.tues.music.web.PlayerController;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,7 +21,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Optional;
 
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,16 +40,14 @@ class PlayerControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private LibraryService libraryService;
-
-    @MockitoBean
-    private PlaylistService playlistService;
+    private PlaybackService playbackService;
 
     @MockitoBean
     private Player player;
 
     @BeforeEach
     void setUp() {
+        when(playbackService.getPlayer()).thenReturn(player);
         when(player.getCurrentTrack()).thenReturn(Optional.empty());
         when(player.getQueue()).thenReturn(List.of());
         when(player.getPlaybackOrderType()).thenReturn(PlaybackOrderType.SEQUENTIAL);
@@ -63,23 +58,22 @@ class PlayerControllerTest {
         Track first = song("First");
         Track track = song("Track");
         Track third = song("Third");
-        when(libraryService.getById(TRACK_ID)).thenReturn(track);
-        when(libraryService.listAll()).thenReturn(List.of(first, track, third));
         setPlayerState(track, List.of(first, track, third), PlaybackOrderType.SEQUENTIAL);
 
         mockMvc.perform(post("/api/player/play-track/{trackId}", TRACK_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentTrack.title").value("Track"))
+                .andExpect(jsonPath("$.trackStarted").value(true))
                 .andExpect(jsonPath("$.order").value("SEQUENTIAL"))
                 .andExpect(jsonPath("$.queue.length()").value(3))
                 .andExpect(jsonPath("$.queue[1].title").value("Track"));
 
-        verify(player).playQueue(List.of(first, track, third), track);
+        verify(playbackService).playTrack(TRACK_ID);
     }
 
     @Test
     void unknownTrackReturnsNotFound() throws Exception {
-        when(libraryService.getById(TRACK_ID)).thenThrow(new TrackNotFoundException(TRACK_ID));
+        doThrow(new TrackNotFoundException(TRACK_ID)).when(playbackService).playTrack(TRACK_ID);
 
         mockMvc.perform(post("/api/player/play-track/{trackId}", TRACK_ID))
                 .andExpect(status().isNotFound())
@@ -89,9 +83,6 @@ class PlayerControllerTest {
     @Test
     void playPlaylistReturnsPlayerState() throws Exception {
         Track track = song("Playlist track");
-        Playlist playlist = new Playlist("Favorites");
-        playlist.addTrack(track);
-        when(playlistService.getPlaylist(PLAYLIST_ID)).thenReturn(playlist);
         setPlayerState(track, List.of(track), PlaybackOrderType.SEQUENTIAL);
 
         mockMvc.perform(post("/api/player/play-playlist/{playlistId}", PLAYLIST_ID))
@@ -99,14 +90,12 @@ class PlayerControllerTest {
                 .andExpect(jsonPath("$.currentTrack.title").value("Playlist track"))
                 .andExpect(jsonPath("$.queue[0].title").value("Playlist track"));
 
-        verify(player).playPlaylist(playlist);
+        verify(playbackService).playPlaylist(PLAYLIST_ID);
     }
 
     @Test
     void emptyPlaylistReturnsConflict() throws Exception {
-        Playlist playlist = new Playlist("Empty");
-        when(playlistService.getPlaylist(PLAYLIST_ID)).thenReturn(playlist);
-        doThrow(new EmptyPlaylistException()).when(player).playPlaylist(playlist);
+        doThrow(new EmptyPlaylistException()).when(playbackService).playPlaylist(PLAYLIST_ID);
 
         mockMvc.perform(post("/api/player/play-playlist/{playlistId}", PLAYLIST_ID))
                 .andExpect(status().isConflict())
@@ -116,8 +105,7 @@ class PlayerControllerTest {
 
     @Test
     void unknownPlaylistReturnsNotFound() throws Exception {
-        when(playlistService.getPlaylist(PLAYLIST_ID))
-                .thenThrow(new PlaylistNotFoundException(PLAYLIST_ID));
+        doThrow(new PlaylistNotFoundException(PLAYLIST_ID)).when(playbackService).playPlaylist(PLAYLIST_ID);
 
         mockMvc.perform(post("/api/player/play-playlist/{playlistId}", PLAYLIST_ID))
                 .andExpect(status().isNotFound())
@@ -128,17 +116,21 @@ class PlayerControllerTest {
     void nextAndPreviousReturnCurrentPlayerState() throws Exception {
         Track track = song("Current");
         setPlayerState(track, List.of(track), PlaybackOrderType.REPEAT);
+        when(playbackService.next()).thenReturn(true);
+        when(playbackService.previous()).thenReturn(false);
 
         mockMvc.perform(post("/api/player/next"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentTrack.title").value("Current"))
+                .andExpect(jsonPath("$.trackStarted").value(true))
                 .andExpect(jsonPath("$.order").value("REPEAT"));
         mockMvc.perform(post("/api/player/previous"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.currentTrack.title").value("Current"));
+                .andExpect(jsonPath("$.currentTrack.title").value("Current"))
+                .andExpect(jsonPath("$.trackStarted").value(false));
 
-        verify(player).next();
-        verify(player).previous();
+        verify(playbackService).next();
+        verify(playbackService).previous();
     }
 
     @Test
@@ -155,7 +147,7 @@ class PlayerControllerTest {
                 .andExpect(jsonPath("$.order").value("SHUFFLE"))
                 .andExpect(jsonPath("$.currentTrack.title").value("Current"));
 
-        verify(player).setPlaybackOrder(argThat(order -> order.type() == PlaybackOrderType.SHUFFLE));
+        verify(playbackService).setOrder(PlaybackOrderType.SHUFFLE);
     }
 
     @Test

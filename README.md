@@ -149,7 +149,7 @@ Except for registration, login, and CSRF token retrieval, `/api/**` requires an 
 | POST | `/api/playlists` | Create a playlist with `name`. |
 | GET | `/api/playlists/{id}` | Get a playlist. |
 | DELETE | `/api/playlists/{id}` | Delete a playlist. |
-| POST | `/api/playlists/{id}/tracks` | Add a track using `trackId`. |
+| POST | `/api/playlists/{id}/tracks` | Add a track using `trackId`; rejects a track already in that playlist. |
 | DELETE | `/api/playlists/{id}/tracks/{position}` | Remove the track at a zero-based playlist position. |
 | GET | `/api/player` | Get the session's player state. |
 | POST | `/api/player/play-track/{trackId}` | Start a track using the library as the queue. |
@@ -160,6 +160,8 @@ Except for registration, login, and CSRF token retrieval, `/api/**` requires an 
 | GET | `/api/history` | List the current user's playback history. |
 | GET | `/actuator/health` | Check application health. |
 
+Player state responses include `trackStarted`, which indicates whether that request started a track. A `false` value on next or previous means the playback order had no track to move to.
+
 ## CI/CD
 
-GitHub Actions runs Maven verification, coverage reporting, and Kubernetes manifest validation on pull requests and pushes to `main`. A push of a `v*` tag runs the release workflow: it verifies the app, attaches the runnable JAR to a GitHub Release, and publishes version-tagged and `latest` Docker images to GitHub Container Registry using `GITHUB_TOKEN`.
+GitHub Actions runs Maven verification, ArchUnit layer and package-cycle checks, coverage reporting, and Kubernetes manifest validation on pull requests and pushes to `main`. A push of a `v*` tag runs the release workflow: it verifies the app, attaches the runnable JAR to a GitHub Release, and publishes version-tagged and `latest` Docker images to GitHub Container Registry using `GITHUB_TOKEN`.

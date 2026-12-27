@@ -21,6 +21,7 @@
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
         <jacoco.version>0.8.16</jacoco.version>
+        <archunit.version>1.4.1</archunit.version>
         <service.line.coverage.minimum>0.80</service.line.coverage.minimum>
     </properties>
 
@@ -78,6 +79,12 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

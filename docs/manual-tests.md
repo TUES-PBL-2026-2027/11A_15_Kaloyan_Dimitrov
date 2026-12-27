@@ -71,6 +71,8 @@ Create a playlist with at least two tracks and start it before testing each orde
   - **Expected:** The server's `Playlist name must not be blank` message appears in the dismissible message bar.
 - [ ] Try to create a playlist using a name that already exists.
   - **Expected:** The server's duplicate-name message appears; no second playlist is created.
+- [ ] Add a track to a playlist, then try to add the same track again.
+  - **Expected:** The `This track is already in the playlist` message appears, and the playlist still contains one copy.
 - [ ] In an empty playlist, press **Play playlist**.
   - **Expected:** The server's `The playlist has no tracks` message appears.
 - [ ] Submit the add-track form without choosing a track.

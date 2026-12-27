@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PlayerHistoryServiceTest {
     private static final Instant PLAYED_AT = Instant.parse("2026-12-22T16:00:00Z");
+    private static final long USER_ID = 7L;
 
     @Mock
     private HistoryRepository historyRepository;
@@ -51,7 +53,10 @@ class PlayerHistoryServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(PLAYED_AT, ZoneOffset.UTC);
-        historyService = new HistoryService(historyRepository, fixedClock);
+        historyService = new HistoryService(historyRepository, fixedClock, userRepository, currentUser);
+        org.mockito.Mockito.lenient().when(currentUser.getId()).thenReturn(USER_ID);
+        org.mockito.Mockito.lenient().when(userRepository.findById(USER_ID))
+                .thenReturn(Optional.of(new User("user_a", "hash")));
         player = new Player(new SequentialOrder());
         player.addListener(historyService);
     }
@@ -119,10 +124,10 @@ class PlayerHistoryServiceTest {
         List<HistoryEntry> newestFirst = List.of(
                 new HistoryEntry(new Song("New", "Artist", 120, "new.wav"), PLAYED_AT),
                 new HistoryEntry(new Song("Old", "Artist", 120, "old.wav"), PLAYED_AT.minusSeconds(60)));
-        when(historyRepository.findAllByOrderByPlayedAtDesc()).thenReturn(newestFirst);
+        when(historyRepository.findAllByUserIdOrderByPlayedAtDesc(USER_ID)).thenReturn(newestFirst);
 
         assertSame(newestFirst, historyService.listHistory());
-        verify(historyRepository).findAllByOrderByPlayedAtDesc();
+        verify(historyRepository).findAllByUserIdOrderByPlayedAtDesc(USER_ID);
     }
 
     @Test

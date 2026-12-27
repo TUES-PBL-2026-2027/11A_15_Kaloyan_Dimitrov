@@ -1,5 +1,5 @@
 import { get } from "./api.js";
-import { renderTracks, showMessageState } from "./library.js";
+import { renderTracks, showMessageState } from "./tracks.js";
 
 const historyList = document.querySelector("#history-list");
 

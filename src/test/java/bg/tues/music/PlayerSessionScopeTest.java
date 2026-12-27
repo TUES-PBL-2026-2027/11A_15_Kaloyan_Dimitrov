@@ -6,6 +6,7 @@ import bg.tues.music.model.Song;
 import bg.tues.music.service.HistoryService;
 import bg.tues.music.service.LibraryService;
 import bg.tues.music.service.PlaylistService;
+import bg.tues.music.service.PlaybackService;
 import bg.tues.music.web.PlayerController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(PlayerController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(PlaybackConfiguration.class)
+@Import({PlaybackConfiguration.class, PlaybackService.class})
 class PlayerSessionScopeTest {
     @Autowired
     private MockMvc mockMvc;

@@ -1,13 +1,6 @@
 package bg.tues.music.web;
 
-import bg.tues.music.service.PlaybackOrder;
-import bg.tues.music.service.PlaybackOrderType;
-import bg.tues.music.service.Player;
-import bg.tues.music.service.LibraryService;
-import bg.tues.music.service.PlaylistService;
-import bg.tues.music.service.RepeatOrder;
-import bg.tues.music.service.SequentialOrder;
-import bg.tues.music.service.ShuffleOrder;
+import bg.tues.music.service.PlaybackService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,64 +10,47 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Random;
-
 @RestController
 @RequestMapping("/api/player")
 public class PlayerController {
-    private final LibraryService libraryService;
-    private final PlaylistService playlistService;
-    private final Player player;
+    private final PlaybackService playbackService;
 
-    public PlayerController(
-            LibraryService libraryService,
-            PlaylistService playlistService,
-            Player player) {
-        this.libraryService = libraryService;
-        this.playlistService = playlistService;
-        this.player = player;
+    public PlayerController(PlaybackService playbackService) {
+        this.playbackService = playbackService;
     }
 
     @PostMapping("/play-track/{trackId}")
     public PlayerStateResponse playTrack(@PathVariable long trackId) {
-        player.playQueue(libraryService.listAll(), libraryService.getById(trackId));
-        return PlayerStateResponse.from(player);
+        playbackService.playTrack(trackId);
+        return PlayerStateResponse.from(playbackService.getPlayer(), true);
     }
 
     @PostMapping("/play-playlist/{playlistId}")
     public PlayerStateResponse playPlaylist(@PathVariable long playlistId) {
-        player.playPlaylist(playlistService.getPlaylist(playlistId));
-        return PlayerStateResponse.from(player);
+        playbackService.playPlaylist(playlistId);
+        return PlayerStateResponse.from(playbackService.getPlayer(), true);
     }
 
     @PostMapping("/next")
     public PlayerStateResponse next() {
-        player.next();
-        return PlayerStateResponse.from(player);
+        boolean trackStarted = playbackService.next();
+        return PlayerStateResponse.from(playbackService.getPlayer(), trackStarted);
     }
 
     @PostMapping("/previous")
     public PlayerStateResponse previous() {
-        player.previous();
-        return PlayerStateResponse.from(player);
+        boolean trackStarted = playbackService.previous();
+        return PlayerStateResponse.from(playbackService.getPlayer(), trackStarted);
     }
 
     @PutMapping("/order")
     public PlayerStateResponse setOrder(@Valid @RequestBody PlayerOrderRequest request) {
-        player.setPlaybackOrder(createPlaybackOrder(request.order()));
-        return PlayerStateResponse.from(player);
+        playbackService.setOrder(request.order());
+        return PlayerStateResponse.from(playbackService.getPlayer(), false);
     }
 
     @GetMapping
     public PlayerStateResponse getPlayerState() {
-        return PlayerStateResponse.from(player);
-    }
-
-    private static PlaybackOrder createPlaybackOrder(PlaybackOrderType type) {
-        return switch (type) {
-            case SEQUENTIAL -> new SequentialOrder();
-            case SHUFFLE -> new ShuffleOrder(new Random());
-            case REPEAT -> new RepeatOrder();
-        };
+        return PlayerStateResponse.from(playbackService.getPlayer(), false);
     }
 }

@@ -99,6 +99,27 @@ class AuthSecurityIntegrationTest {
     }
 
     @Test
+    void registrationUsesServiceValidationForUsernameAndPassword() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"ab","password":"valid-password"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Username must be 3 to 30 letters, digits or underscores"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"valid_user","password":"short"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Password must be at least 8 characters"));
+    }
+
+    @Test
     void passwordIsBcryptAndNeverAppearsInResponsesOrLogs() throws Exception {
         Logger rootLogger = ((LoggerContext) LoggerFactory.getILoggerFactory())
                 .getLogger(Logger.ROOT_LOGGER_NAME);

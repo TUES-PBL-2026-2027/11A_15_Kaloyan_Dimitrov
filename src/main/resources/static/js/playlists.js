@@ -1,4 +1,4 @@
-import { get, post, remove } from "./api.js";
+import { get, post, remove, reportError } from "./api.js";
 import { playPlaylist, playTrack } from "./player.js";
 
 const playlistList = document.querySelector("#playlists-list");
@@ -20,7 +20,7 @@ function makeButton(label, className, action, accessibleName = label) {
   button.textContent = label;
   button.setAttribute("aria-label", accessibleName);
   button.addEventListener("click", () => {
-    action().catch(() => {});
+    action().catch(reportError);
   });
   return button;
 }
@@ -116,7 +116,9 @@ function renderPlaylist(playlist) {
         trackId: select.value === "" ? null : Number(select.value)
       });
       await loadPlaylists();
-    } catch {}
+    } catch (error) {
+      reportError(error);
+    }
   });
 
   card.append(heading, trackDetails, addForm);

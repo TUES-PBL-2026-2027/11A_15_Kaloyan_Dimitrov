@@ -1,4 +1,7 @@
-import { get, post, put, showMessage } from "./api.js";
+import { get, post, put, reportError, showMessage } from "./api.js";
+import { formatTime } from "./format.js";
+
+const PERCENT_MULTIPLIER = 100;
 
 const audio = document.querySelector("#audio-player");
 const title = document.querySelector("#now-playing-title");
@@ -14,7 +17,7 @@ const playIcon = document.querySelector("#play-icon");
 const pauseIcon = document.querySelector("#pause-icon");
 
 let playerState = { currentTrack: null, queue: [], order: "SEQUENTIAL" };
-let currentPosition = -1;
+let isSeeking = false;
 
 function updatePlaybackButton() {
   const isPlaying = !audio.paused;
@@ -24,13 +27,6 @@ function updatePlaybackButton() {
   pauseIcon.toggleAttribute("hidden", !isPlaying);
 }
 
-function formatTime(seconds) {
-  const totalSeconds = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
-  const minutes = Math.floor(totalSeconds / 60);
-  const remainingSeconds = String(totalSeconds % 60).padStart(2, "0");
-  return `${minutes}:${remainingSeconds}`;
-}
-
 function updateProgress() {
   const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
   const currentTime = duration > 0 && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
@@ -38,8 +34,10 @@ function updateProgress() {
 
   currentTimeDisplay.textContent = formatTime(currentTime);
   durationDisplay.textContent = formatTime(duration);
-  seekBar.value = String(Math.round(progress * Number(seekBar.max)));
-  seekBar.style.setProperty("--seek-progress", `${progress * 100}%`);
+  if (!isSeeking) {
+    seekBar.value = String(Math.round(progress * Number(seekBar.max)));
+  }
+  seekBar.style.setProperty("--seek-progress", `${progress * PERCENT_MULTIPLIER}%`);
   seekBar.disabled = !playerState.currentTrack || duration === 0;
   seekBar.setAttribute("aria-valuetext", `${formatTime(currentTime)} of ${formatTime(duration)}`);
 }
@@ -50,16 +48,13 @@ function startPlayback() {
   });
 }
 
-function updatePlayer(state, shouldPlay = false, position = null) {
+function updatePlayer(state, shouldPlay = false) {
   playerState = {
     currentTrack: state.currentTrack,
     queue: state.queue,
     order: state.order
   };
   const track = state.currentTrack;
-  currentPosition = position ?? (track
-    ? state.queue.findIndex((queuedTrack) => queuedTrack.id === track.id)
-    : -1);
   title.textContent = track ? track.title : "Choose a track to begin";
   creator.textContent = track ? track.creator : "Your next favorite is waiting.";
   orderSelect.value = state.order;
@@ -96,46 +91,27 @@ export async function playTrack(trackId) {
 
 export async function playPlaylist(playlistId) {
   const state = await post(`/api/player/play-playlist/${playlistId}`);
-  updatePlayer(state, true, 0);
+  updatePlayer(state, true);
 }
 
 async function moveTrack(direction, automatic = false) {
   const state = await post(`/api/player/${direction}`);
-  if (!state.currentTrack) {
-    updatePlayer(state);
-    return;
-  }
-
-  if (state.order === "SEQUENTIAL") {
-    const nextPosition = direction === "next" ? currentPosition + 1 : currentPosition - 1;
-    if (nextPosition < 0 || nextPosition >= playerState.queue.length) {
-      if (automatic) {
-        audio.pause();
-        updatePlaybackButton();
-      }
-      return;
+  if (!state.trackStarted) {
+    if (automatic) {
+      audio.pause();
+      updatePlaybackButton();
     }
-    updatePlayer(state, true, nextPosition);
     return;
   }
-
-  if (state.order === "REPEAT") {
-    const step = direction === "next" ? 1 : -1;
-    const position = (currentPosition + step + playerState.queue.length) % playerState.queue.length;
-    updatePlayer(state, true, position);
-    return;
-  }
-
-  const position = state.queue.findIndex((track) => track.id === state.currentTrack.id);
-  updatePlayer(state, true, position);
+  updatePlayer(state, true);
 }
 
 previousButton.addEventListener("click", () => {
-  moveTrack("previous").catch(() => {});
+  moveTrack("previous").catch(reportError);
 });
 
 nextButton.addEventListener("click", () => {
-  moveTrack("next").catch(() => {});
+  moveTrack("next").catch(reportError);
 });
 
 togglePlaybackButton.addEventListener("click", () => {
@@ -149,22 +125,32 @@ togglePlaybackButton.addEventListener("click", () => {
 seekBar.addEventListener("input", () => {
   const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
   const progress = Number(seekBar.value) / Number(seekBar.max);
-  seekBar.style.setProperty("--seek-progress", `${progress * 100}%`);
+  if (duration > 0) {
+    audio.currentTime = duration * progress;
+  }
+  seekBar.style.setProperty("--seek-progress", `${progress * PERCENT_MULTIPLIER}%`);
   currentTimeDisplay.textContent = formatTime(duration * progress);
   seekBar.setAttribute("aria-valuetext", `${formatTime(duration * progress)} of ${formatTime(duration)}`);
 });
 
-seekBar.addEventListener("change", () => {
-  if (Number.isFinite(audio.duration) && audio.duration > 0) {
-    audio.currentTime = Number(seekBar.value) / Number(seekBar.max) * audio.duration;
-  }
+seekBar.addEventListener("pointerdown", () => {
+  isSeeking = true;
+});
+
+seekBar.addEventListener("pointerup", () => {
+  isSeeking = false;
+});
+
+seekBar.addEventListener("pointercancel", () => {
+  isSeeking = false;
 });
 
 orderSelect.addEventListener("change", () => {
   put("/api/player/order", { order: orderSelect.value })
-    .then((state) => updatePlayer(state, false, currentPosition))
-    .catch(() => {
+    .then((state) => updatePlayer(state))
+    .catch((error) => {
       orderSelect.value = playerState.order;
+      reportError(error);
     });
 });
 
@@ -176,7 +162,7 @@ audio.addEventListener("error", () => {
 
 audio.addEventListener("ended", () => {
   updatePlaybackButton();
-  moveTrack("next", true).catch(() => {});
+  moveTrack("next", true).catch(reportError);
 });
 
 audio.addEventListener("loadedmetadata", updateProgress);
@@ -188,4 +174,4 @@ audio.addEventListener("pause", updatePlaybackButton);
 
 get("/api/player")
   .then((state) => updatePlayer(state))
-  .catch(() => {});
+  .catch(reportError);

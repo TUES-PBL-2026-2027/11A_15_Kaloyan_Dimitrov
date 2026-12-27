@@ -4,7 +4,6 @@ import bg.tues.music.model.HistoryEntry;
 import bg.tues.music.model.Track;
 import bg.tues.music.repository.HistoryRepository;
 import bg.tues.music.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -18,14 +17,6 @@ public class HistoryService implements PlaybackListener {
     private final UserRepository userRepository;
     private final CurrentUser currentUser;
 
-    public HistoryService(HistoryRepository historyRepository, Clock clock) {
-        this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
-        this.clock = Objects.requireNonNull(clock, "Clock must not be null");
-        this.userRepository = null;
-        this.currentUser = () -> 0L;
-    }
-
-    @Autowired
     public HistoryService(
             HistoryRepository historyRepository,
             Clock clock,
@@ -33,29 +24,20 @@ public class HistoryService implements PlaybackListener {
             CurrentUser currentUser) {
         this.historyRepository = Objects.requireNonNull(historyRepository, "History repository must not be null");
         this.clock = Objects.requireNonNull(clock, "Clock must not be null");
-        this.userRepository = userRepository;
-        this.currentUser = currentUser;
+        this.userRepository = Objects.requireNonNull(userRepository, "User repository must not be null");
+        this.currentUser = Objects.requireNonNull(currentUser, "Current user must not be null");
     }
 
     @Override
     public void onTrackStarted(Track track) {
-        long userId = currentUserId();
-        historyRepository.save(userId == 0L
-                ? new HistoryEntry(track, clock.instant())
-                : new HistoryEntry(
-                        userRepository.findById(userId).orElseThrow(),
-                        track,
-                        clock.instant()));
+        long userId = currentUser.getId();
+        historyRepository.save(new HistoryEntry(
+                userRepository.findById(userId).orElseThrow(),
+                track,
+                clock.instant()));
     }
 
     public List<HistoryEntry> listHistory() {
-        long userId = currentUserId();
-        return userId == 0L
-                ? historyRepository.findAllByOrderByPlayedAtDesc()
-                : historyRepository.findAllByUserIdOrderByPlayedAtDesc(userId);
-    }
-
-    private long currentUserId() {
-        return currentUser == null ? 0L : currentUser.getId();
+        return historyRepository.findAllByUserIdOrderByPlayedAtDesc(currentUser.getId());
     }
 }
