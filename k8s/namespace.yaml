@@ -1,0 +1,5 @@
+# Isolates TuesTune resources from workloads in other namespaces.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tuestune

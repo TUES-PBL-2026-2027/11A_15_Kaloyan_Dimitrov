@@ -1,0 +1,11 @@
+# Kustomize entry point; the credential Secret is created separately and intentionally excluded.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tuestune
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - app.yaml
+  - service.yaml
+  - ingress.yaml
