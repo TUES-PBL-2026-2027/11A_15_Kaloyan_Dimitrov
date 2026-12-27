@@ -27,7 +27,7 @@ public class PlaylistController {
 
     @PostMapping
     public ResponseEntity<PlaylistResponse> createPlaylist(
-            @Valid @RequestBody CreatePlaylistRequest request) {
+            @RequestBody CreatePlaylistRequest request) {
         Playlist playlist = playlistService.createPlaylist(request.name());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")

@@ -1,4 +1,4 @@
-import { get, post, showMessage } from "./api.js";
+import { get, post } from "./api.js";
 
 const authMessage = document.querySelector("#auth-message");
 
@@ -7,7 +7,10 @@ function showAuthMessage(message) {
   authMessage.hidden = false;
 }
 
-get("/api/auth/csrf").catch(() => {});
+get("/api/auth/csrf").catch((error) => {
+  console.error(error);
+  showAuthMessage(error.message);
+});
 
 const loginForm = document.querySelector("#login-form");
 if (loginForm) {

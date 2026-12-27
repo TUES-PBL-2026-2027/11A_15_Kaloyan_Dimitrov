@@ -1,3 +1,4 @@
 # Project Documentation
 
-This folder will hold the E/R diagram, the class diagram, and the architecture notes.
+See the [E/R diagram](er-model.md) for the database schema and
+[manual tests](manual-tests.md) for browser test scenarios.

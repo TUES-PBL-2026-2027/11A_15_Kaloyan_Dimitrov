@@ -64,6 +64,8 @@ class PlaylistControllerTest {
 
     @Test
     void blankPlaylistNameReturnsBadRequestProblem() throws Exception {
+        when(playlistService.createPlaylist("   "))
+                .thenThrow(new InvalidInputException("Playlist name must not be blank"));
         mockMvc.perform(post("/api/playlists")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

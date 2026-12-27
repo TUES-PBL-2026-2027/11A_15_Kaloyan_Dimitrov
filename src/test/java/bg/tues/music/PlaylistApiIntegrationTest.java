@@ -1,10 +1,14 @@
 package bg.tues.music;
 
 import bg.tues.music.model.Song;
+import bg.tues.music.model.Playlist;
 import bg.tues.music.model.Track;
 import bg.tues.music.model.User;
+import bg.tues.music.repository.PlaylistRepository;
 import bg.tues.music.repository.TrackRepository;
 import bg.tues.music.repository.UserRepository;
+import bg.tues.music.service.InvalidInputException;
+import bg.tues.music.service.PlaylistService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -13,6 +17,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -22,6 +28,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -51,6 +62,12 @@ class PlaylistApiIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PlaylistRepository playlistRepository;
+
+    @Autowired
+    private PlaylistService playlistService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -90,28 +107,77 @@ class PlaylistApiIntegrationTest {
 
         addTrack(playlistId, firstTrackId);
         addTrack(playlistId, secondTrackId);
-        addTrack(playlistId, firstTrackId);
+        mockMvc.perform(post("/api/playlists/{id}/tracks", playlistId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"trackId\":%d}".formatted(firstTrackId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("This track is already in the playlist"));
 
         mockMvc.perform(get("/api/playlists/{id}", playlistId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tracks.length()").value(3))
+                .andExpect(jsonPath("$.tracks.length()").value(2))
                 .andExpect(jsonPath("$.tracks[0].id").value(firstTrackId))
-                .andExpect(jsonPath("$.tracks[1].id").value(secondTrackId))
-                .andExpect(jsonPath("$.tracks[2].id").value(firstTrackId));
+                .andExpect(jsonPath("$.tracks[1].id").value(secondTrackId));
 
         mockMvc.perform(delete("/api/playlists/{id}/tracks/{position}", playlistId, 1))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/playlists/{id}", playlistId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tracks.length()").value(2))
-                .andExpect(jsonPath("$.tracks[0].id").value(firstTrackId))
-                .andExpect(jsonPath("$.tracks[1].id").value(firstTrackId));
+                .andExpect(jsonPath("$.tracks.length()").value(1))
+                .andExpect(jsonPath("$.tracks[0].id").value(firstTrackId));
+
+        addTrack(playlistId, secondTrackId);
+
+        String secondPlaylistResponse = mockMvc.perform(post("/api/playlists")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Second Playlist\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long secondPlaylistId = objectMapper.readTree(secondPlaylistResponse).get("id").asLong();
+        addTrack(secondPlaylistId, firstTrackId);
 
         mockMvc.perform(delete("/api/playlists/{id}", playlistId))
                 .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/playlists/{id}", secondPlaylistId))
+                .andExpect(status().isNoContent());
 
         assertEquals(2, trackRepository.findAllById(List.of(firstTrackId, secondTrackId)).size());
+    }
+
+    @Test
+    @WithMockUser(username = "parallel_playlist_user")
+    void simultaneousAddsOfTheSameTrackOnlyAddItOnce() throws Exception {
+        User user = userRepository.save(new User(
+                "parallel_playlist_user", passwordEncoder.encode("playlist-test-password")));
+        Track track = trackRepository.saveAndFlush(new Song("Concurrent Track", "Artist", 180, "flow/concurrent.wav"));
+        Playlist playlist = playlistRepository.saveAndFlush(new Playlist(user, "Concurrent Playlist"));
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = new DelegatingSecurityContextExecutorService(
+                Executors.newFixedThreadPool(2), SecurityContextHolder.getContext());
+        try {
+            Future<Boolean> first = executor.submit(() -> addAfterSignal(start, playlist.getId(), track.getId()));
+            Future<Boolean> second = executor.submit(() -> addAfterSignal(start, playlist.getId(), track.getId()));
+            start.countDown();
+
+            List<Boolean> results = List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
+            assertEquals(1, results.stream().filter(Boolean::booleanValue).count());
+            assertEquals(1, playlistRepository.findByIdAndUserId(playlist.getId(), user.getId())
+                    .orElseThrow().getTracks().size());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean addAfterSignal(CountDownLatch start, long playlistId, long trackId) throws InterruptedException {
+        start.await();
+        try {
+            playlistService.addTrack(playlistId, trackId);
+            return true;
+        } catch (InvalidInputException exception) {
+            assertEquals("This track is already in the playlist", exception.getMessage());
+            return false;
+        }
     }
 
     private void addTrack(long playlistId, long trackId) throws Exception {

@@ -32,8 +32,8 @@ erDiagram
 
     PLAYLIST_TRACKS {
         bigint playlist_id PK,FK
-        bigint track_id PK,FK
-        integer position
+        bigint track_id FK
+        integer position PK
     }
 
     HISTORY {
@@ -45,5 +45,8 @@ erDiagram
 ```
 
 Each user may have playlists with the same name only once, so `(user_id, name)`
-is unique. Deleting a user deletes its playlists and history entries. Playlist
-tracks and history entries are indexed by their foreign-key columns.
+is unique. The playlist-track primary key is `(playlist_id, position)`. The app
+rejects adding the same track twice to one playlist, but existing duplicate
+rows are preserved. Deleting a user deletes their playlists and history
+entries. Playlist tracks and history entries are indexed by their foreign-key
+columns.

@@ -1,6 +1,8 @@
 const messageBar = document.querySelector("#message-bar");
 const messageText = document.querySelector("#message-text");
 const dismissButton = document.querySelector("#message-dismiss");
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NO_CONTENT = 204;
 
 if (dismissButton) {
   dismissButton.addEventListener("click", () => {
@@ -15,7 +17,12 @@ export function showMessage(message) {
   }
 }
 
-export async function request(path, { method = "GET", body } = {}) {
+export function reportError(error) {
+  console.error(error);
+  showMessage(error instanceof Error ? error.message : "An unexpected error occurred.");
+}
+
+async function request(path, { method = "GET", body } = {}) {
   const options = {
     method,
     headers: { Accept: "application/json" },
@@ -40,8 +47,9 @@ export async function request(path, { method = "GET", body } = {}) {
   try {
     response = await fetch(path, options);
   } catch (error) {
-    showMessage("Could not reach the server. Check your connection and try again.");
-    throw error;
+    const message = "Could not reach the server. Check your connection and try again.";
+    showMessage(message);
+    throw new Error(message, { cause: error });
   }
 
   if (!response.ok) {
@@ -57,7 +65,7 @@ export async function request(path, { method = "GET", body } = {}) {
       }
     }
     showMessage(detail);
-    if (response.status === 401
+    if (response.status === HTTP_UNAUTHORIZED
         && path !== "/api/auth/login"
         && path !== "/api/auth/register"
         && window.location.pathname !== "/login.html") {
@@ -66,7 +74,7 @@ export async function request(path, { method = "GET", body } = {}) {
     throw new Error(detail);
   }
 
-  if (response.status === 204) {
+  if (response.status === HTTP_NO_CONTENT) {
     return null;
   }
 

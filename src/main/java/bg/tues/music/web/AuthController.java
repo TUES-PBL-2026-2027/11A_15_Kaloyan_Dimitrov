@@ -2,10 +2,8 @@ package bg.tues.music.web;
 
 import bg.tues.music.model.User;
 import bg.tues.music.service.AuthenticationService;
-import bg.tues.music.service.InvalidCredentialsException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -30,7 +28,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         User user = authenticationService.register(request.username(), request.password());
         return ResponseEntity.status(HttpStatus.CREATED).body(AuthResponse.from(user));
     }

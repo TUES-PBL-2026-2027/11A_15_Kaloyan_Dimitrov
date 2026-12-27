@@ -59,10 +59,6 @@ public class HistoryEntry {
         this.playedAt = playedAt;
     }
 
-    public HistoryEntry(Track track, Instant playedAt, User user) {
-        this(user, track, playedAt);
-    }
-
     public Long getId() {
         return id;
     }

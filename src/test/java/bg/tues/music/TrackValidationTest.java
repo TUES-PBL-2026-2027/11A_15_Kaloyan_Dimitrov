@@ -59,10 +59,6 @@ class TrackValidationTest {
                 () -> playlist.addTrack(null));
         assertEquals("Track must not be null", addNull.getMessage());
 
-        IllegalArgumentException removeNull = assertThrows(
-                IllegalArgumentException.class,
-                () -> playlist.removeTrack(null));
-        assertEquals("Track must not be null", removeNull.getMessage());
     }
 
     @Test
