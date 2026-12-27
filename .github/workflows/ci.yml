@@ -125,3 +125,62 @@ jobs:
             target/surefire-reports/
             target/site/jacoco/
           if-no-files-found: warn
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, kubernetes-manifests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_name: ${{ steps.image.outputs.name }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push commit image
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+        run: docker buildx build --push --tag "$IMAGE_NAME:$GITHUB_SHA" .
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: [self-hosted, Windows, X64, tuestune-k8s]
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Deploy commit image to Docker Desktop Kubernetes
+        shell: powershell
+        env:
+          IMAGE_NAME: ${{ needs.publish.outputs.image_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          kubectl --context docker-desktop get secret tuestune-db-credentials -n tuestune -o name
+          if ($LASTEXITCODE -ne 0) { throw 'Create the database Secret in the tuestune namespace before deployment.' }
+
+          Add-Content -Path k8s\kustomization.yaml -Value @(
+            'images:'
+            '- name: tuestune'
+            "  newName: $env:IMAGE_NAME"
+            "  newTag: $env:GITHUB_SHA"
+          )
+          kubectl --context docker-desktop apply -k k8s
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply Kubernetes manifests.' }
+          kubectl --context docker-desktop rollout status statefulset/postgres -n tuestune --timeout=5m
+          if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL rollout failed.' }
+          kubectl --context docker-desktop rollout status deployment/tuestune -n tuestune --timeout=5m
+          if ($LASTEXITCODE -ne 0) { throw 'Application rollout failed.' }
