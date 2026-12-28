@@ -47,7 +47,7 @@
 
 Create a playlist with at least two tracks and start it before testing each order.
 
-- [ ] Choose **Sequential**, then use Next and Previous and let the last track finish.
+- [ ] Turn off both **Shuffle** and **Repeat**, then use Next and Previous and let the last track finish.
   - **Expected:** Next and Previous follow playlist order. At the end, playback stops instead of restarting.
 - [ ] Choose **Shuffle**, then use Next several times.
   - **Expected:** Tracks advance in the shuffled order chosen by the server.
@@ -55,8 +55,10 @@ Create a playlist with at least two tracks and start it before testing each orde
   - **Expected:** Playback continues and wraps to the first track.
 - [ ] Pause, resume, and seek using the player controls.
   - **Expected:** Play/Pause reflects the audio state, and seeking changes the current position.
-- [ ] Change the order selector.
-  - **Expected:** The selection is sent to `PUT /api/player/order` and reflects the server response.
+- [ ] Toggle the Shuffle and Repeat icons, then select the active icon again.
+  - **Expected:** The choice is sent to `PUT /api/player/order`; the active icon reflects the server response, and selecting it again returns to sequential order.
+- [ ] Hover over the volume icon or select it using a keyboard or touch, then adjust the slider.
+  - **Expected:** The slider appears, changes the audio volume, and remains usable without a mouse. Reloading the page resets the volume.
 
 ## 5. History
 
