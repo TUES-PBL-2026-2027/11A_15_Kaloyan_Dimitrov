@@ -9,8 +9,11 @@ const creator = document.querySelector("#now-playing-creator");
 const previousButton = document.querySelector("#previous-track");
 const nextButton = document.querySelector("#next-track");
 const togglePlaybackButton = document.querySelector("#toggle-playback");
-const orderSelect = document.querySelector("#playback-order");
+const orderButtons = document.querySelectorAll("[data-order]");
 const seekBar = document.querySelector("#seek-bar");
+const volumeControl = document.querySelector(".volume-control");
+const volumeButton = document.querySelector("#volume-button");
+const volumeSlider = document.querySelector("#volume-slider");
 const currentTimeDisplay = document.querySelector("#current-time");
 const durationDisplay = document.querySelector("#duration-time");
 const playIcon = document.querySelector("#play-icon");
@@ -57,7 +60,9 @@ function updatePlayer(state, shouldPlay = false) {
   const track = state.currentTrack;
   title.textContent = track ? track.title : "Choose a track to begin";
   creator.textContent = track ? track.creator : "Your next favorite is waiting.";
-  orderSelect.value = state.order;
+  orderButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.order === state.order));
+  });
   previousButton.disabled = state.queue.length === 0;
   nextButton.disabled = state.queue.length === 0;
   togglePlaybackButton.disabled = !track;
@@ -122,6 +127,31 @@ togglePlaybackButton.addEventListener("click", () => {
   }
 });
 
+volumeButton.addEventListener("click", () => {
+  volumeControl.classList.add("is-open");
+  volumeSlider.focus();
+});
+
+volumeControl.addEventListener("focusout", (event) => {
+  if (!volumeControl.contains(event.relatedTarget)) {
+    volumeControl.classList.remove("is-open");
+  }
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (!volumeControl.contains(event.target)) {
+    volumeControl.classList.remove("is-open");
+  }
+});
+
+volumeSlider.addEventListener("input", () => {
+  audio.volume = Number(volumeSlider.value) / Number(volumeSlider.max);
+});
+
+audio.addEventListener("volumechange", () => {
+  volumeSlider.value = String(Math.round(audio.volume * Number(volumeSlider.max)));
+});
+
 seekBar.addEventListener("input", () => {
   const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
   const progress = Number(seekBar.value) / Number(seekBar.max);
@@ -145,13 +175,19 @@ seekBar.addEventListener("pointercancel", () => {
   isSeeking = false;
 });
 
-orderSelect.addEventListener("change", () => {
-  put("/api/player/order", { order: orderSelect.value })
-    .then((state) => updatePlayer(state))
-    .catch((error) => {
-      orderSelect.value = playerState.order;
+orderButtons.forEach((button) => {
+  button.addEventListener("click", async () => {
+    const order = playerState.order === button.dataset.order ? "SEQUENTIAL" : button.dataset.order;
+    orderButtons.forEach((item) => { item.disabled = true; });
+    try {
+      const state = await put("/api/player/order", { order });
+      updatePlayer(state);
+    } catch (error) {
       reportError(error);
-    });
+    } finally {
+      orderButtons.forEach((item) => { item.disabled = false; });
+    }
+  });
 });
 
 audio.addEventListener("error", () => {
